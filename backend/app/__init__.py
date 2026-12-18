@@ -1,0 +1,1 @@
+"""Vedic kundli calculation service."""

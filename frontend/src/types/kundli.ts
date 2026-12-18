@@ -1,0 +1,127 @@
+export type VerificationStatus = "classical" | "documented" | "unverified";
+
+export interface PlanetRow {
+  id: string;
+  name: string;
+  abbreviation: string;
+  longitude: number;
+  latitude: number | null;
+  speed_degrees_per_day: number | null;
+  sign_index: number;
+  sign: string;
+  sign_abbr: string;
+  degree_in_sign: number;
+  degree_dms: string;
+  nakshatra: string;
+  pada: number;
+  house: number;
+  whole_sign_house: number;
+  retrograde: boolean | null;
+}
+
+export interface CuspRow {
+  house: number;
+  longitude: number;
+  sign: string;
+  sign_abbr: string;
+  degree_dms: string;
+}
+
+export interface ChartBody {
+  id: string;
+  name: string;
+  abbreviation: string;
+  longitude: number;
+  sign_index: number;
+  sign: string;
+  sign_abbr: string;
+  degree_in_sign: number;
+  degree_dms: string;
+  degree_kind: "sidereal" | "proportional";
+  part: number;
+  part_count: number;
+  house: number;
+  retrograde: boolean | null;
+  sidereal_nakshatra: string | null;
+  sidereal_pada: number | null;
+}
+
+export interface DivisionalChart {
+  division: number;
+  name: string;
+  verification_status: VerificationStatus;
+  positions_calculated: boolean;
+  source: string;
+  algorithm: string;
+  notes: string;
+  classical_subject: string | null;
+  lagna_sign: string | null;
+  lagna_sign_index: number | null;
+  bodies: ChartBody[] | null;
+}
+
+export interface Kundli {
+  chart_id: string;
+  generated_at: string;
+  birth: {
+    name: string;
+    date_of_birth: string;
+    time_of_birth: string;
+    birth_location: string;
+    latitude: number;
+    longitude: number;
+    timezone: string;
+  };
+  calculation: {
+    zodiac: "sidereal";
+    ayanamsha_key: string;
+    ayanamsha_name: string;
+    ayanamsha_degrees: number;
+    ayanamsha_dms: string;
+    node_type: "true" | "mean";
+    node_description: string;
+    house_system: string;
+    house_system_label: string;
+    divisional_house_system: "whole_sign";
+    ephemeris_backend: string;
+    swiss_ephemeris_version: string;
+    julian_day_ut: number;
+    delta_t_seconds: number;
+    utc_datetime: string;
+    local_datetime: string;
+    utc_offset: string;
+    daylight_saving: boolean;
+    time_precision: "minute" | "second";
+    sidereal_midheaven: number;
+    sidereal_midheaven_dms: string;
+    disclaimer: string;
+  };
+  warnings: string[];
+  ascendant: PlanetRow;
+  planets: PlanetRow[];
+  cusps: CuspRow[];
+  divisional_charts: DivisionalChart[];
+}
+
+export interface LocationMatch {
+  label: string;
+  latitude: number;
+  longitude: number;
+  timezone: string | null;
+  selectable: boolean;
+  reason: string | null;
+}
+
+export interface GeneratePayload {
+  name: string;
+  date_of_birth: string;
+  time_of_birth: string;
+  birth_location: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  ayanamsha: string;
+  node_type: "true" | "mean";
+  house_system: string;
+  time_precision: "minute" | "second";
+}
