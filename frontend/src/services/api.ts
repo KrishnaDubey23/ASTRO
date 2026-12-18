@@ -1,7 +1,9 @@
 import axios from "axios";
 import type { GeneratePayload, Kundli, LocationMatch } from "../types/kundli";
 
-const client = axios.create({ baseURL: "/api" });
+const client = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "/api",
+});
 
 export async function searchLocations(query: string, country: string): Promise<LocationMatch[]> {
   const response = await client.get<{ matches: LocationMatch[] }>("/locations/search", {
