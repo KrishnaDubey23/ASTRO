@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app.knowledge.store import clear_index_cache
 from app.main import app
 from app.models.schemas import CalculationInput
+
+
+@pytest.fixture(autouse=True)
+def _without_book_index(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KNOWLEDGE_DIR", str(tmp_path / "knowledge"))
+    clear_index_cache()
+    yield
+    clear_index_cache()
 
 DELHI = {
     "name": "Asha Rao",

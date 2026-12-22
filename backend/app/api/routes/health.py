@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.engine.ephemeris import AYANAMSHAS, get_ephemeris
+from app.knowledge.retrieve import knowledge_status
 
 router = APIRouter()
 
@@ -34,4 +35,5 @@ def health() -> JSONResponse | dict:
         "swiss_ephemeris_version": ephemeris.version,
         "ephemeris_backend": ephemeris.backend,
         "ephemeris_warning": ephemeris.warning,
+        "knowledge": knowledge_status(),
     }

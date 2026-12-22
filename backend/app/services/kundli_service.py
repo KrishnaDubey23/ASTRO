@@ -17,6 +17,7 @@ from app.engine.format import format_angle, format_degree_in_sign
 from app.engine.houses import house_from_cusps, sign_of, whole_sign_house
 from app.engine.nakshatra import nakshatra_name
 from app.models.schemas import CalculationInput, KundliResponse
+from app.reading import build_reading
 from app.services.geocoding import require_matching_timezone
 
 DISCLAIMER = (
@@ -43,7 +44,7 @@ ABBREVIATIONS = {
 }
 
 
-def compute_chart(birth: CalculationInput) -> KundliResponse:
+def compute_chart(birth: CalculationInput, language: str = "en") -> KundliResponse:
     require_matching_timezone(birth.latitude, birth.longitude, birth.timezone)
     civil = convert_birth_time(birth.date_of_birth, birth.time_of_birth, birth.timezone)
     ephemeris = get_ephemeris()
@@ -107,7 +108,7 @@ def compute_chart(birth: CalculationInput) -> KundliResponse:
         "house_system": birth.house_system,
         "house_system_label": house_label,
         "divisional_house_system": "whole_sign",
-        "ephemeris_backend": ephemeris.backend,
+        "ephemeris_backend": ephemeris.backend_for(julian_day),
         "swiss_ephemeris_version": ephemeris.version,
         "julian_day_ut": julian_day,
         "delta_t_seconds": ephemeris.delta_t_seconds(julian_day),
@@ -116,6 +117,7 @@ def compute_chart(birth: CalculationInput) -> KundliResponse:
         "utc_offset": civil.offset_label,
         "daylight_saving": civil.daylight_saving,
         "time_precision": birth.time_precision,
+        "language": "hi" if language == "hi" else "en",
         "sidereal_midheaven": angles.midheaven,
         "sidereal_midheaven_dms": format_angle(angles.midheaven),
         "disclaimer": DISCLAIMER,
@@ -133,13 +135,15 @@ def compute_chart(birth: CalculationInput) -> KundliResponse:
             "timezone": birth.timezone,
         },
         "calculation": settings,
-        "warnings": _warnings(birth, civil.daylight_saving, ephemeris.warning, charts),
+        "warnings": _warnings(birth, civil.daylight_saving, ephemeris.warning_for(julian_day), charts),
         "ascendant": ascendant.model_dump(),
         "planets": [row.model_dump() for row in planets],
         "cusps": [_cusp_row(index, longitude) for index, longitude in enumerate(angles.cusps, start=1)],
         "divisional_charts": charts,
     }
-    return KundliResponse.model_validate(response)
+    chart = KundliResponse.model_validate(response)
+    chart.reading = build_reading(chart, language=language)
+    return chart
 
 
 def attach_name(chart: KundliResponse, name: str) -> KundliResponse:

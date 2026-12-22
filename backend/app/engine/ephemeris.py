@@ -84,6 +84,12 @@ class SwissEphemeris:
         self.backend = "moshier"
         self.flag = swe.FLG_MOSEPH
         path = ephemeris_path if ephemeris_path is not None else os.environ.get("SWISSEPH_PATH")
+        if not path:
+            bundled = Path(__file__).resolve().parents[2] / "ephe"
+            if bundled.is_dir() and any(bundled.glob("*.se1")):
+                path = str(bundled)
+        self._swiss_start = float(swe.julday(1800, 1, 1, 0.0))
+        self._swiss_end = float(swe.julday(2400, 1, 1, 0.0))
         if path:
             folder = Path(path)
             files = list(folder.glob("*.se1")) if folder.is_dir() else []
@@ -124,17 +130,36 @@ class SwissEphemeris:
         with self._lock:
             return float(swe.deltat(julian_day_ut) * 86400.0)
 
+    def backend_for(self, julian_day_ut: float) -> str:
+        if self.backend == "swiss" and self._swiss_start <= julian_day_ut < self._swiss_end:
+            return "swiss"
+        return "moshier"
+
+    def warning_for(self, julian_day_ut: float) -> str | None:
+        if self.backend_for(julian_day_ut) == "swiss":
+            return None
+        if self.backend == "swiss":
+            return (
+                "This date is outside 1800–2399, the span of the installed Swiss Ephemeris files. "
+                "The built-in Moshier ephemeris was used for this chart. "
+                "Positions were not silently taken from a missing file."
+            )
+        return self.warning
+
+    def _flag_for(self, julian_day_ut: float) -> int:
+        return swe.FLG_SWIEPH if self.backend_for(julian_day_ut) == "swiss" else swe.FLG_MOSEPH
+
     def ayanamsha(self, julian_day_ut: float, mode: int) -> float:
         with self._lock:
             swe.set_sid_mode(mode, 0, 0)
             try:
-                _flags, value = swe.get_ayanamsa_ex_ut(julian_day_ut, self.flag)
+                _flags, value = swe.get_ayanamsa_ex_ut(julian_day_ut, self._flag_for(julian_day_ut))
             except swe.Error as exc:
                 raise CalculationError(f"Ayanamsha calculation failed: {exc}", "ayanamsha_failed") from exc
             return float(value)
 
     def _calc(self, julian_day_ut: float, body: int, sidereal: bool) -> tuple[float, float, float]:
-        flags = self.flag | swe.FLG_SPEED
+        flags = self._flag_for(julian_day_ut) | swe.FLG_SPEED
         if sidereal:
             flags |= swe.FLG_SIDEREAL
         try:
@@ -206,7 +231,7 @@ class SwissEphemeris:
                     latitude,
                     longitude,
                     code,
-                    self.flag | swe.FLG_SIDEREAL,
+                    self._flag_for(julian_day_ut) | swe.FLG_SIDEREAL,
                 )
             except swe.Error as exc:
                 raise CalculationError(

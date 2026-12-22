@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { BirthSummary } from "../components/BirthSummary";
+import { ChartChat } from "../components/ChartChat";
 import { ChartExplorer } from "../components/ChartExplorer";
 import { PlanetaryTable } from "../components/PlanetaryTable";
+import { ReadingPanel } from "../components/ReadingPanel";
 import { errorMessage, fetchKundli } from "../services/api";
 import type { Kundli } from "../types/kundli";
 
@@ -29,7 +31,7 @@ export function ChartPage() {
   }, [chartId]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 px-5 py-8 sm:py-12">
+    <div className="mx-auto max-w-[1400px] px-5 py-8 sm:py-12">
       <div className="flex items-center justify-between gap-4">
         <p className="text-xs tracking-[0.16em] text-gold uppercase">Chart</p>
         <Link to="/" className="text-sm underline decoration-line underline-offset-4">
@@ -37,32 +39,46 @@ export function ChartPage() {
         </Link>
       </div>
 
-      {error && <p className="border-l-2 border-gold pl-3 text-sm">{error}</p>}
-      {!error && !chart && <p className="text-sm text-muted">Opening the stored chart…</p>}
+      {error && <p className="mt-6 border-l-2 border-gold pl-3 text-sm">{error}</p>}
+      {!error && !chart && <p className="mt-6 text-sm text-muted">Opening the stored chart…</p>}
 
       {chart && (
-        <>
-          <BirthSummary chart={chart} />
-          {chart.warnings.length > 0 && (
+        <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="space-y-10">
+            <BirthSummary chart={chart} />
+            {chart.warnings.length > 0 && (
+              <section>
+                <h2 className="font-serif text-3xl">Checks</h2>
+                <ul className="mt-4 space-y-3 border border-line bg-panel p-4 text-sm leading-6">
+                  {chart.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <section>
-              <h2 className="font-serif text-3xl">Checks</h2>
-              <ul className="mt-4 space-y-3 border border-line bg-panel p-4 text-sm leading-6">
-                {chart.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
+              <h2 className="font-serif text-3xl">Planets</h2>
+              <p className="mt-2 mb-4 max-w-2xl text-sm leading-6 text-muted">
+                Longitudes are sidereal. Rahu uses the selected node, and Ketu is the opposite longitude. Uranus (Ur), Neptune (Ne), and Pluto (Pl) come from the same ephemeris.
+              </p>
+              <PlanetaryTable chart={chart} />
             </section>
-          )}
-          <section>
-            <h2 className="font-serif text-3xl">Planets</h2>
-            <p className="mt-2 mb-4 max-w-2xl text-sm leading-6 text-muted">
-              Longitudes are sidereal. Rahu uses the selected node, and Ketu is the opposite longitude. Uranus (Ur), Neptune (Ne), and Pluto (Pl) come from the same ephemeris.
-            </p>
-            <PlanetaryTable chart={chart} />
-          </section>
-          <ChartExplorer charts={chart.divisional_charts} />
-          <p className="max-w-3xl text-sm leading-6 text-muted">{chart.calculation.disclaimer}</p>
-        </>
+            <ChartExplorer charts={chart.divisional_charts} />
+            {chart.reading && (
+              <ReadingPanel
+                reading={chart.reading}
+                onLanguageChange={(language) => {
+                  if (!chartId) return;
+                  fetchKundli(chartId, language)
+                    .then(setChart)
+                    .catch((caught: unknown) => setError(errorMessage(caught)));
+                }}
+              />
+            )}
+            <p className="max-w-3xl text-sm leading-6 text-muted">{chart.calculation.disclaimer}</p>
+          </div>
+          <ChartChat chartId={chart.chart_id} language={chart.reading?.language ?? "en"} />
+        </div>
       )}
     </div>
   );

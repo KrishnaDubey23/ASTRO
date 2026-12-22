@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { GeneratePayload, Kundli, LocationMatch } from "../types/kundli";
+import type { ChatReply, GeneratePayload, Kundli, LocationMatch } from "../types/kundli";
 
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
@@ -17,8 +17,15 @@ export async function generateKundli(payload: GeneratePayload): Promise<Kundli> 
   return response.data;
 }
 
-export async function fetchKundli(chartId: string): Promise<Kundli> {
-  const response = await client.get<Kundli>(`/kundli/${chartId}`);
+export async function fetchKundli(chartId: string, language?: "en" | "hi"): Promise<Kundli> {
+  const response = await client.get<Kundli>(`/kundli/${chartId}`, {
+    params: language ? { language } : undefined,
+  });
+  return response.data;
+}
+
+export async function askChart(chartId: string, question: string, language: "en" | "hi"): Promise<ChatReply> {
+  const response = await client.post<ChatReply>(`/kundli/${chartId}/ask`, { question, language });
   return response.data;
 }
 

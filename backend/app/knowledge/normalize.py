@@ -1,0 +1,186 @@
+"""Normalise OCR text and recognise graha, sign, house and nakshatra names.
+
+The ingested PDFs are English translations. Sanskrit and Hindi in those files
+is mostly a custom font or a scan, so matching uses English names plus the
+common Sanskrit aliases that survive OCR.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+PLANET_ALIASES: dict[str, tuple[str, ...]] = {
+    "sun": ("sun", "surya", "ravi", "aditya", "सूर्य", "रवि"),
+    "moon": ("moon", "chandra", "soma", "चंद्र", "चन्द्र", "सोम"),
+    "mars": ("mars", "mangal", "kuja", "angaraka", "मंगल", "कुज"),
+    "mercury": ("mercury", "budha", "budh", "बुध"),
+    "jupiter": ("jupiter", "guru", "brihaspati", "brahaspati", "गुरु", "बृहस्पति"),
+    "venus": ("venus", "shukra", "sukra", "शुक्र"),
+    "saturn": ("saturn", "shani", "sani", "शनि"),
+    "rahu": ("rahu", "राहु"),
+    "ketu": ("ketu", "केतु"),
+    "lagna": ("lagna", "ascendant", "लग्न"),
+}
+
+SIGN_ALIASES: tuple[tuple[str, ...], ...] = (
+    ("aries", "mesha", "mesa", "kriya", "मेष"),
+    ("taurus", "vrishabha", "vrishabh", "vrishaba", "वृषभ", "वृष"),
+    ("gemini", "mithuna", "मिथुन"),
+    ("cancer", "karka", "kataka", "karkata", "कर्क"),
+    ("leo", "simha", "सिंह"),
+    ("virgo", "kanya", "कन्या"),
+    ("libra", "tula", "तुला"),
+    ("scorpio", "vrishchika", "vrischika", "वृश्चिक"),
+    ("sagittarius", "dhanu", "dhanus", "धनु"),
+    ("capricorn", "makara", "मकर"),
+    ("aquarius", "kumbha", "acquarius", "कुंभ", "कुम्भ"),
+    ("pisces", "meena", "mina", "मीन"),
+)
+
+NAKSHATRA_ALIASES: tuple[tuple[str, ...], ...] = (
+    ("ashwini", "aswini", "asvini", "अश्विनी"),
+    ("bharani", "भरणी"),
+    ("krittika", "kritika", "krithika", "कृत्तिका"),
+    ("rohini", "रोहिणी"),
+    ("mrigashira", "mrigasira", "mrigashirsha", "मृगशिरा"),
+    ("ardra", "aardra", "आर्द्रा"),
+    ("punarvasu", "पुनर्वसु"),
+    ("pushya", "pushyami", "पुष्य"),
+    ("ashlesha", "aslesha", "आश्लेषा"),
+    ("magha", "makha", "मघा"),
+    ("purva phalguni", "poorva phalguni", "pubba", "पूर्वाफाल्गुनी"),
+    ("uttara phalguni", "uttara phalguni", "उत्तराफाल्गुनी"),
+    ("hasta", "हस्त"),
+    ("chitra", "chitta", "चित्रा"),
+    ("swati", "swathi", "स्वाति"),
+    ("vishakha", "visakha", "विशाखा"),
+    ("anuradha", "अनुराधा"),
+    ("jyeshtha", "jyestha", "jyesta", "ज्येष्ठा"),
+    ("mula", "moola", "मूल"),
+    ("purva ashadha", "poorva ashadha", "purvashadha", "पूर्वाषाढ़ा"),
+    ("uttara ashadha", "uttarashadha", "उत्तराषाढ़ा"),
+    ("shravana", "sravana", "श्रवण"),
+    ("dhanishta", "dhanistha", "धनिष्ठा"),
+    ("shatabhisha", "satabhisha", "shatabhishak", "शतभिषा"),
+    ("purva bhadrapada", "poorva bhadrapada", "पूर्वाभाद्रपद"),
+    ("uttara bhadrapada", "उत्तरभाद्रपद"),
+    ("revati", "रेवती"),
+)
+
+HOUSE_WORDS: tuple[tuple[int, tuple[str, ...]], ...] = (
+    (1, ("1st house", "first house", "tanu bhava", "lagna bhava")),
+    (2, ("2nd house", "second house", "dhana bhava")),
+    (3, ("3rd house", "third house", "sahaja bhava")),
+    (4, ("4th house", "fourth house", "sukha bhava")),
+    (5, ("5th house", "fifth house", "putra bhava")),
+    (6, ("6th house", "sixth house", "ripu bhava")),
+    (7, ("7th house", "seventh house", "yuvati bhava", "kalatra bhava")),
+    (8, ("8th house", "eighth house", "randhra bhava")),
+    (9, ("9th house", "ninth house", "dharma bhava")),
+    (10, ("10th house", "tenth house", "karma bhava")),
+    (11, ("11th house", "eleventh house", "labha bhava")),
+    (12, ("12th house", "twelfth house", "vyaya bhava")),
+)
+
+_OCR_FIXES = (
+    (r"juplter", "jupiter"),
+    (r"jupitor", "jupiter"),
+    (r"satum", "saturn"),
+    (r"marcury", "mercury"),
+    (r"rahuu", "rahu"),
+    (r"ascendani", "ascendant"),
+    (r"ascendani", "ascendant"),
+    (r"\btn\b", "in"),
+    (r"\biiouse\b", "house"),
+    (r"\bhouso\b", "house"),
+)
+
+_HYPHEN_BREAK = re.compile(r"(\w)-\s*\n\s*(\w)")
+_SPACE = re.compile(r"[ \t]+")
+_MULTI_NL = re.compile(r"\n{3,}")
+
+
+def clean_text(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text or "")
+    text = text.replace("\u00ad", "")
+    text = _HYPHEN_BREAK.sub(r"\1\2", text)
+    text = text.replace("\r", "\n")
+    text = _SPACE.sub(" ", text)
+    text = _MULTI_NL.sub("\n\n", text)
+    return text.strip()
+
+
+def fold(text: str) -> str:
+    folded = clean_text(text).lower()
+    for pattern, replacement in _OCR_FIXES:
+        folded = re.sub(pattern, replacement, folded)
+    return folded
+
+
+def latin_ratio(text: str) -> float:
+    letters = [char for char in text if char.isalpha()]
+    if not letters:
+        return 0.0
+    latin = sum(1 for char in letters if "a" <= char.lower() <= "z")
+    return latin / len(letters)
+
+
+def find_planets(text: str) -> tuple[str, ...]:
+    folded = fold(text)
+    found: list[str] = []
+    for key, aliases in PLANET_ALIASES.items():
+        if any(_has_alias(folded, alias) for alias in aliases):
+            found.append(key)
+    return tuple(found)
+
+
+def find_signs(text: str) -> tuple[int, ...]:
+    folded = fold(text)
+    found: list[int] = []
+    for index, aliases in enumerate(SIGN_ALIASES):
+        if any(_has_alias(folded, alias) for alias in aliases):
+            found.append(index)
+    return tuple(found)
+
+
+def find_nakshatras(text: str) -> tuple[int, ...]:
+    folded = fold(text)
+    found: list[int] = []
+    for index, aliases in enumerate(NAKSHATRA_ALIASES):
+        if any(_has_alias(folded, alias) for alias in aliases):
+            found.append(index)
+    return tuple(found)
+
+
+def find_houses(text: str) -> tuple[int, ...]:
+    folded = fold(text)
+    found: list[int] = []
+    for house, phrases in HOUSE_WORDS:
+        if any(phrase in folded for phrase in phrases):
+            found.append(house)
+    for match in re.finditer(r"\b(?:in|occup(?:y|ies|ied)|placed in)\s+the\s+(\d{1,2})(?:st|nd|rd|th)\b", folded):
+        house = int(match.group(1))
+        if 1 <= house <= 12 and house not in found:
+            found.append(house)
+    return tuple(found)
+
+
+def find_dignities(text: str) -> tuple[str, ...]:
+    folded = fold(text)
+    found: list[str] = []
+    if re.search(r"\bexalt", folded):
+        found.append("exalted")
+    if re.search(r"\bdebil", folded):
+        found.append("debilitated")
+    if re.search(r"\bown (sign|house|rasi)\b", folded):
+        found.append("own sign")
+    if re.search(r"\bretrograde\b", folded):
+        found.append("retrograde")
+    return tuple(found)
+
+
+def _has_alias(folded: str, alias: str) -> bool:
+    if re.search(r"[\u0900-\u097F]", alias):
+        return alias in folded
+    return re.search(rf"\b{re.escape(alias)}\b", folded) is not None

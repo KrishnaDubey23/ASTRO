@@ -8,13 +8,31 @@ The astronomical layer uses Swiss Ephemeris. The divisional layer maps those sid
 
 Swiss Ephemeris is dual-licensed: GNU AGPL, or a paid professional license from Astrodienst. Using this library in a public or commercial service requires one of those choices before distribution. This repository does not grant a commercial Swiss Ephemeris license.
 
-Without compressed `.se1` files, calculations use the built-in Moshier ephemeris and say so in the response. Set `SWISSEPH_PATH` to a directory of Swiss Ephemeris data files to use the compressed ephemeris instead.
+The repository includes Swiss Ephemeris planet and Moon files for 1800–2399 in `backend/ephe`. Dates in that span use those files. Other dates, or a checkout without the files, use the built-in Moshier ephemeris and say so in the response. `SWISSEPH_PATH` can point at another directory of `.se1` files.
+
+The chart page also shows a reading. Each line is built from the calculated sign, degree, house, nakshatra and pada, and the side box lists those facts. Unverified divisions are not read. The reading is a traditional label, not a claim that the outcome is known.
+
+The chart page also has a side panel for questions. The chat reads this chart, a matching book passage when one names the same placement, and the short term notes already used by the desk, then answers in that voice. The reading lines stay on the reading panel. A cited book is named with its page. The chat does not turn a question into a dated prediction.
+
+Life, year and day lines follow Phaladeepika. The life periods start from the Moon's nakshatra, using the chapter 19 lords and the longitude balance on page 176. The year is the mahadasha and antardasha in force on the reading date, from chapter 21, together with Jupiter and Saturn counted from the natal Moon. The day counts today's sidereal transits from the natal Moon and marks the houses named in chapter 26. Two births with different Moon nakshatras or Moon signs therefore receive different period and transit lines.
+
+Classical books in `Books/` can be ingested into a local index. A passage is attached to a reading line only when it names the same graha and the same sign, house or nakshatra that was calculated. The extracted text is the English translation in those PDFs. Hindi or Sanskrit printed in a custom font or as a scan is not treated as readable Hindi unless OCR recovers it. The reading language can be English or Hindi. Source passages stay in the language recovered from the book.
+
+```text
+cd backend
+..\.venv\Scripts\python -m app.knowledge.ingest
+```
+
+The index is written to `backend/data/knowledge`. One of the Saravali files is a scan, so that book is read with Windows OCR and takes longer.
 
 ## Run
 
 ```text
 python -m venv .venv
 .venv\Scripts\python -m pip install -r backend\requirements.txt
+cd backend
+..\.venv\Scripts\python -m app.knowledge.ingest
+cd ..
 .venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000
 ```
 
@@ -35,7 +53,7 @@ cd backend
 ..\.venv\Scripts\python -m pytest
 ```
 
-The last run of this suite was 80 passed. That result is from executing the tests, not from a claimed total.
+The last run of this suite was 102 passed. That result is from executing the tests, not from a claimed total.
 
 ## What is calculated
 

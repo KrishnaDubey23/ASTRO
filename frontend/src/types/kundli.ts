@@ -92,6 +92,7 @@ export interface Kundli {
     utc_offset: string;
     daylight_saving: boolean;
     time_precision: "minute" | "second";
+    language: "en" | "hi";
     sidereal_midheaven: number;
     sidereal_midheaven_dms: string;
     disclaimer: string;
@@ -101,6 +102,40 @@ export interface Kundli {
   planets: PlanetRow[];
   cusps: CuspRow[];
   divisional_charts: DivisionalChart[];
+  reading: ChartReading | null;
+}
+
+export interface ReadingFactor {
+  label: string;
+  value: string;
+}
+
+export interface ReadingSource {
+  book: string;
+  page: number;
+  language: string;
+  match: string;
+  text: string;
+}
+
+export interface ReadingLine {
+  id: string;
+  title: string;
+  text: string;
+  method: string[];
+  factors: ReadingFactor[];
+  sources: ReadingSource[];
+}
+
+export interface ChartReading {
+  language: "en" | "hi";
+  summary: string;
+  method: string[];
+  lines: ReadingLine[];
+  withheld_divisions: number[];
+  source_count: number;
+  books_used: string[];
+  knowledge_ready: boolean;
 }
 
 export interface LocationMatch {
@@ -110,6 +145,12 @@ export interface LocationMatch {
   timezone: string | null;
   selectable: boolean;
   reason: string | null;
+}
+
+export interface ChatReply {
+  answer: string;
+  sources: ReadingSource[];
+  grounded: boolean;
 }
 
 export interface GeneratePayload {
@@ -124,4 +165,5 @@ export interface GeneratePayload {
   node_type: "true" | "mean";
   house_system: string;
   time_precision: "minute" | "second";
+  language: "en" | "hi";
 }

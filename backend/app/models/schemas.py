@@ -20,6 +20,7 @@ AyanamshaKey = Literal[
     "true_citra",
     "fagan_bradley",
 ]
+LanguageKey = Literal["en", "hi"]
 HouseKey = Literal[
     "whole_sign",
     "equal",
@@ -46,6 +47,7 @@ class GenerateRequest(BaseModel):
     node_type: NodeType = "true"
     house_system: HouseKey = "whole_sign"
     time_precision: TimePrecision = "minute"
+    language: LanguageKey = "en"
 
     @field_validator("name", "birth_location", "timezone")
     @classmethod
@@ -110,6 +112,7 @@ class CalculationSettings(BaseModel):
     utc_offset: str
     daylight_saving: bool
     time_precision: TimePrecision
+    language: LanguageKey = "en"
     sidereal_midheaven: float
     sidereal_midheaven_dms: str
     disclaimer: str
@@ -175,6 +178,39 @@ class DivisionalChart(BaseModel):
     bodies: list[ChartBody] | None
 
 
+class ReadingFactor(BaseModel):
+    label: str
+    value: str
+
+
+class ReadingSource(BaseModel):
+    book: str
+    page: int
+    language: str
+    match: str
+    text: str
+
+
+class ReadingLine(BaseModel):
+    id: str
+    title: str
+    text: str
+    method: list[str]
+    factors: list[ReadingFactor]
+    sources: list[ReadingSource] = []
+
+
+class ChartReading(BaseModel):
+    language: LanguageKey = "en"
+    summary: str
+    method: list[str]
+    lines: list[ReadingLine]
+    withheld_divisions: list[int]
+    source_count: int = 0
+    books_used: list[str] = []
+    knowledge_ready: bool = False
+
+
 class KundliResponse(BaseModel):
     chart_id: str
     generated_at: str
@@ -185,6 +221,26 @@ class KundliResponse(BaseModel):
     planets: list[PlanetRow]
     cusps: list[CuspRow]
     divisional_charts: list[DivisionalChart]
+    reading: ChartReading | None = None
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=2, max_length=400)
+    language: LanguageKey = "en"
+
+    @field_validator("question")
+    @classmethod
+    def question_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 2:
+            raise ValueError("Ask a question about this chart.")
+        return cleaned
+
+
+class ChatReply(BaseModel):
+    answer: str
+    sources: list[ReadingSource] = []
+    grounded: bool = True
 
 
 class LocationMatch(BaseModel):

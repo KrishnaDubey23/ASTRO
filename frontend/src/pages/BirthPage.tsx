@@ -36,6 +36,7 @@ export function BirthPage() {
   const [ayanamsha, setAyanamsha] = useState("lahiri");
   const [nodeType, setNodeType] = useState<"true" | "mean">("true");
   const [houseSystem, setHouseSystem] = useState("whole_sign");
+  const [language, setLanguage] = useState<"en" | "hi">("en");
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +80,7 @@ export function BirthPage() {
         node_type: nodeType,
         house_system: houseSystem,
         time_precision: timePrecision,
+        language,
       });
       navigate(`/kundli/${chart.chart_id}`);
     } catch (caught) {
@@ -209,6 +211,16 @@ export function BirthPage() {
             </select>
           </Field>
         </div>
+        <Field label="Reading language">
+          <select
+            value={language}
+            onChange={(event) => setLanguage(event.target.value as "en" | "hi")}
+            className={controlClass}
+          >
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+          </select>
+        </Field>
         <Field label="D1 house system">
           <select value={houseSystem} onChange={(event) => setHouseSystem(event.target.value)} className={controlClass}>
             {HOUSES.map(([value, label]) => (

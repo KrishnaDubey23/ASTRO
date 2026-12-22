@@ -7,6 +7,7 @@ from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CHART_DIR = BACKEND_ROOT / "data" / "charts"
+DEFAULT_KNOWLEDGE_DIR = BACKEND_ROOT / "data" / "knowledge"
 
 
 def chart_store_dir() -> Path:
@@ -14,3 +15,10 @@ def chart_store_dir() -> Path:
     if configured:
         return Path(configured)
     return DEFAULT_CHART_DIR
+
+
+def knowledge_store_dir() -> Path:
+    configured = os.environ.get("KNOWLEDGE_DIR")
+    if configured:
+        return Path(configured)
+    return DEFAULT_KNOWLEDGE_DIR

@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import birth_details, divisional_charts, health, kundli
+from app.api.routes import birth_details, chat, divisional_charts, health, kundli
 from app.core.timezone import TimezoneError
 from app.engine.ephemeris import CalculationError
 from app.services.geocoding import LocationError
@@ -37,6 +37,7 @@ app.add_middleware(
 app.include_router(health.router, prefix="/api")
 app.include_router(birth_details.router, prefix="/api")
 app.include_router(kundli.router, prefix="/api")
+app.include_router(chat.router, prefix="/api")
 app.include_router(divisional_charts.router, prefix="/api")
 
 
