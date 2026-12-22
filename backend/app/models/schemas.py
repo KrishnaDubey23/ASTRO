@@ -267,6 +267,78 @@ class ChartRelations(BaseModel):
     exchanges: list[Parivartana]
 
 
+class HouseAspect(BaseModel):
+    planet: str
+    house_from: int
+    kind: str
+
+
+class LordLink(BaseModel):
+    planet: str
+    conjunct: bool
+    aspects: bool
+    aspected_by: bool
+    natural: str | None
+
+
+class HouseCombination(BaseModel):
+    houses: list[int]
+    kind: str
+    detail: str
+
+
+class HouseRelation(BaseModel):
+    house: int
+    sign: str
+    sign_index: int
+    lord: str
+    occupants: list[str]
+    aspected_by: list[HouseAspect]
+    lord_sign: str
+    lord_house: int
+    lord_dignity: str | None
+    lord_links: list[LordLink]
+    combinations: list[HouseCombination]
+
+
+class ChartHouses(BaseModel):
+    rule: str
+    houses: list[HouseRelation]
+    combinations: list[HouseCombination]
+
+
+class YogaCondition(BaseModel):
+    key: str
+    met: bool
+    detail: str
+
+
+class YogaSource(BaseModel):
+    book: str
+    chapter: str
+    verse: str
+    page: int
+    reference: str
+
+
+class YogaFinding(BaseModel):
+    id: str
+    name: str
+    family: str
+    conditions: list[YogaCondition]
+    fulfilled: bool
+    status: str
+    modifiers: list[str]
+    division: int
+    source: YogaSource
+    excerpt: ReadingSource | None = None
+
+
+class ChartYogas(BaseModel):
+    rule: str
+    yogas: list[YogaFinding]
+
+
 class KundliResponse(BaseModel):
     chart_id: str
     generated_at: str
@@ -278,6 +350,8 @@ class KundliResponse(BaseModel):
     cusps: list[CuspRow]
     divisional_charts: list[DivisionalChart]
     relations: ChartRelations | None = None
+    houses: ChartHouses | None = None
+    yogas: ChartYogas | None = None
     reading: ChartReading | None = None
 
 

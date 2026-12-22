@@ -103,6 +103,8 @@ export interface Kundli {
   cusps: CuspRow[];
   divisional_charts: DivisionalChart[];
   relations: ChartRelations | null;
+  houses: ChartHouses | null;
+  yogas: ChartYogas | null;
   reading: ChartReading | null;
 }
 
@@ -151,6 +153,78 @@ export interface ChartRelations {
   rule: string;
   grahas: GrahaRelation[];
   exchanges: Parivartana[];
+}
+
+export interface HouseAspect {
+  planet: string;
+  house_from: number;
+  kind: string;
+}
+
+export interface LordLink {
+  planet: string;
+  conjunct: boolean;
+  aspects: boolean;
+  aspected_by: boolean;
+  natural: string | null;
+}
+
+export interface HouseCombination {
+  houses: number[];
+  kind: string;
+  detail: string;
+}
+
+export interface HouseRelation {
+  house: number;
+  sign: string;
+  sign_index: number;
+  lord: string;
+  occupants: string[];
+  aspected_by: HouseAspect[];
+  lord_sign: string;
+  lord_house: number;
+  lord_dignity: string | null;
+  lord_links: LordLink[];
+  combinations: HouseCombination[];
+}
+
+export interface ChartHouses {
+  rule: string;
+  houses: HouseRelation[];
+  combinations: HouseCombination[];
+}
+
+export interface YogaCondition {
+  key: string;
+  met: boolean;
+  detail: string;
+}
+
+export interface YogaSource {
+  book: string;
+  chapter: string;
+  verse: string;
+  page: number;
+  reference: string;
+}
+
+export interface YogaFinding {
+  id: string;
+  name: string;
+  family: string;
+  conditions: YogaCondition[];
+  fulfilled: boolean;
+  status: string;
+  modifiers: string[];
+  division: number;
+  source: YogaSource;
+  excerpt: ReadingSource | null;
+}
+
+export interface ChartYogas {
+  rule: string;
+  yogas: YogaFinding[];
 }
 
 export interface ReadingFactor {

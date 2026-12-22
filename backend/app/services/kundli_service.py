@@ -17,8 +17,10 @@ from app.engine.format import format_angle, format_degree_in_sign
 from app.engine.houses import house_from_cusps, sign_of, whole_sign_house
 from app.engine.nakshatra import nakshatra_name
 from app.models.schemas import CalculationInput, KundliResponse
+from app.houses import build_houses
 from app.reading import build_reading
 from app.relations import build_relations
+from app.yogas import build_yogas
 from app.services.geocoding import require_matching_timezone
 
 DISCLAIMER = (
@@ -144,6 +146,8 @@ def compute_chart(birth: CalculationInput, language: str = "en") -> KundliRespon
     }
     chart = KundliResponse.model_validate(response)
     chart.relations = build_relations(chart)
+    chart.houses = build_houses(chart)
+    chart.yogas = build_yogas(chart)
     chart.reading = build_reading(chart, language=language)
     return chart
 

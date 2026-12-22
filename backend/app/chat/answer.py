@@ -13,7 +13,9 @@ from app.chat.glossary import matching_terms
 from app.knowledge.normalize import find_houses, find_nakshatras, find_planets, find_signs
 from app.knowledge.retrieve import knowledge_status, search_passages
 from app.models.schemas import ChatReply, KundliResponse, PlanetRow, ReadingLine, ReadingSource
+from app.houses import build_houses
 from app.reading.build import build_reading
+from app.yogas import build_yogas
 from app.reading.i18n import dignity_text, house_label, nakshatra_name, planet_name, role_text, sign_label, sign_name
 from app.reading.tables import dignity
 from app.timing.gochara import (
@@ -53,6 +55,10 @@ def answer_chart(
 ) -> ChatReply:
     language = "hi" if language == "hi" else "en"
     hindi = language == "hi"
+    if chart.houses is None:
+        chart.houses = build_houses(chart)
+    if chart.yogas is None:
+        chart.yogas = build_yogas(chart)
     reading = build_reading(chart, language, as_of=as_of)
     by_id = {line.id: line for line in reading.lines}
     folded = question.lower()
@@ -109,6 +115,10 @@ def answer_chart(
     for house in _houses_in(question):
         paragraphs.append(_house_answer(chart, house, language))
         used.add(f"house-{house}")
+
+    if _hits(folded, ("yoga", "yogas", "योग")):
+        paragraphs.append(_yoga_answer(chart, language))
+        used.add("yoga")
 
     for words, topic in _TOPICS:
         if _hits(folded, words) and topic not in used:
@@ -363,11 +373,52 @@ def _house_answer(chart: KundliResponse, house: int, language: str) -> str:
     rows = [row for row in chart.planets if row.house == house and row.id not in {"uranus", "neptune", "pluto"}]
     names = _join([planet_name(row.id, "Ascendant" if row.id == "lagna" else row.name, language) for row in rows], hindi)
     meaning = house_label(house, language)
+    extra = _house_links(chart, house, language)
     if hindi:
         held = f"इसमें {names} हैं।" if rows else "इसमें कोई शास्त्रीय ग्रह नहीं है।"
-        return f"भाव {house} को मैं {meaning} के लिए पढ़ता हूँ। {held}"
+        return f"भाव {house} को मैं {meaning} के लिए पढ़ता हूँ। {held}{extra}"
     held = f"It holds {names}." if rows else "No classical graha occupies it."
-    return f"I read house {house} for {meaning}. {held}"
+    return f"I read house {house} for {meaning}. {held}{extra}"
+
+
+def _house_links(chart: KundliResponse, house: int, language: str) -> str:
+    if chart.houses is None:
+        return ""
+    row = next((item for item in chart.houses.houses if item.house == house), None)
+    if row is None:
+        return ""
+    hindi = language == "hi"
+    lord = planet_name(row.lord, row.lord.title(), language)
+    aspects = [planet_name(hit.planet, hit.planet.title(), language) for hit in row.aspected_by]
+    combos = [f"{item.houses[0]}-{item.houses[1]}" for item in row.combinations]
+    if hindi:
+        aspect_bit = f" दृष्टि: {', '.join(aspects)}।" if aspects else " इस भाव पर दृष्टि नहीं है।"
+        combo_bit = f" जुड़े भाव: {', '.join(combos)}।" if combos else ""
+        return f" भावेश {lord} भाव {row.lord_house} में हैं।{aspect_bit}{combo_bit}"
+    aspect_bit = f" Aspects on it: {', '.join(aspects)}." if aspects else " No classical graha aspects it."
+    combo_bit = f" Linked houses: {', '.join(combos)}." if combos else ""
+    return f" Its lord {lord} is in house {row.lord_house}.{aspect_bit}{combo_bit}"
+
+
+def _yoga_answer(chart: KundliResponse, language: str) -> str:
+    hindi = language == "hi"
+    if chart.yogas is None:
+        return "इस कुंडली के योग अभी नहीं पढ़े गए।" if hindi else "The yogas of this chart have not been read yet."
+    formed = [item for item in chart.yogas.yogas if item.status in {"formed", "modified", "weakened", "cancelled"}]
+    if not formed:
+        return (
+            "इस कुंडली में जाँचे गए योगों की शर्तें पूरी नहीं हुईं।"
+            if hindi
+            else "None of the checked yogas has its classical conditions fulfilled in this chart."
+        )
+    bits = []
+    for item in formed:
+        source = item.source.reference
+        if hindi:
+            bits.append(f"{item.name} {item.status} है। स्रोत: {source}।")
+        else:
+            bits.append(f"{item.name} is {item.status}. Source: {source}.")
+    return " ".join(bits)
 
 
 def _topic_answer(chart: KundliResponse, topic: str, by_id: dict[str, ReadingLine], language: str) -> str:

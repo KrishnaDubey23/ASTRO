@@ -12,6 +12,10 @@ The repository includes Swiss Ephemeris planet and Moon files for 1800–2399 in
 
 The chart page also lists planetary relationships: conjunctions, Parashari aspects, mutual aspects, dispositors, sign exchanges, natural friendships, and functional status from the lagna. Predictions use those links when they read a house lord or a karaka.
 
+Each of the twelve houses is then read with its lord, the grahas in it, the grahas that aspect it, the placement of its lord, and the lord's links with the other grahas. House pairs such as 5-9, 9-10 and 2-11 are marked when those lords are conjunct, in aspect, in exchange, or one occupies the other house.
+
+The same page checks a defined set of classical yogas: Pancha Mahapurusha, Gaja Kesari, Budha-Aditya, Dhana, Raja, Viparita Raja, Neecha Bhanga, Parivartana and Kemadruma. Each yoga names the classical conditions, whether they are fulfilled, whether the yoga is cancelled, weakened or modified, the division used, and the book, chapter, verse and page of the rule.
+
 The chart page shows predictions for nature, the current period, this year, today, and the main life areas. Each prediction is assembled from the calculated ascendant, grahas, Vimshottari period, Moon transits, and the vargas whose sign rule is documented. The reading lines remain on the page as the working notes behind those predictions. Unverified divisions are not read.
 
 The chart page also has a side panel for questions. The chat reads this chart, a matching book passage when one names the same placement, and the short term notes already used by the desk, then answers in that voice. The reading lines stay on the reading panel. A cited book is named with its page. The chat does not turn a question into a dated prediction.
@@ -55,7 +59,7 @@ cd backend
 ..\.venv\Scripts\python -m pytest
 ```
 
-The last run of this suite was 108 passed. That result is from executing the tests, not from a claimed total.
+The last run of this suite was 116 passed. That result is from executing the tests, not from a claimed total.
 
 ## What is calculated
 

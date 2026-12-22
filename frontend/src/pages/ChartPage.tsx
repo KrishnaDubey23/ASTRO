@@ -6,7 +6,9 @@ import { ChartExplorer } from "../components/ChartExplorer";
 import { PlanetaryTable } from "../components/PlanetaryTable";
 import { PredictionPanel } from "../components/PredictionPanel";
 import { ReadingPanel } from "../components/ReadingPanel";
+import { HousePanel } from "../components/HousePanel";
 import { RelationshipPanel } from "../components/RelationshipPanel";
+import { YogaPanel } from "../components/YogaPanel";
 import { errorMessage, fetchKundli } from "../services/api";
 import type { Kundli } from "../types/kundli";
 
@@ -67,6 +69,8 @@ export function ChartPage() {
             </section>
             <ChartExplorer charts={chart.divisional_charts} />
             <RelationshipPanel chart={chart} />
+            <HousePanel chart={chart} />
+            <YogaPanel chart={chart} />
             {chart.reading && (
               <>
                 <PredictionPanel

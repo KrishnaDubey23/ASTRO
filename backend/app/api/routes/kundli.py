@@ -6,8 +6,10 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.models.schemas import CalculationInput, GenerateRequest, KundliResponse
 from app.services.chart_store import ChartStore
+from app.houses import build_houses
 from app.reading import build_reading
 from app.relations import build_relations
+from app.yogas import build_yogas
 from app.services.kundli_service import attach_name, compute_chart
 
 router = APIRouter()
@@ -44,5 +46,7 @@ def read_kundli(chart_id: str, language: str | None = Query(default=None)) -> Ku
     chosen = language if language in {"en", "hi"} else chart.calculation.language
     chart.calculation.language = chosen
     chart.relations = build_relations(chart)
+    chart.houses = build_houses(chart)
+    chart.yogas = build_yogas(chart)
     chart.reading = build_reading(chart, language=chosen)
     return chart

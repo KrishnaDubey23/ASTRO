@@ -151,6 +151,7 @@ def _nature(chart: KundliResponse, language: str, by_line: dict[str, ReadingLine
             f"and toward {house_label(moon.house, language)}."
         )
         title = "Nature"
+    text = f"{text}{_yoga_sentence(chart, language, families={'pancha_mahapurusha', 'gaja_kesari', 'budha_aditya', 'kemadruma', 'neecha_bhanga', 'parivartana'})}"
     return Prediction(
         id="nature",
         title=title,
@@ -328,7 +329,8 @@ def _area(chart, facts, area: dict, language: str, by_id: dict, by_line: dict[st
         text = (
             f"{area['hi']} का फल {subject} से पढ़ा जाता है। {held} "
             f"भावेश: {lord_sentence} कारक: {karaka_sentence} {varga}"
-            f"{_link_sentence(chart, lord_key, area['karaka'], language)}{period_bit}"
+            f"{_link_sentence(chart, lord_key, area['karaka'], language)}"
+            f"{_house_sentence(chart, house, language)}{_yoga_sentence(chart, language, houses={house})}{period_bit}"
         )
         title = area["hi"]
     else:
@@ -340,7 +342,8 @@ def _area(chart, facts, area: dict, language: str, by_id: dict, by_line: dict[st
         text = (
             f"{lead} {subject}. {held} "
             f"The house lord: {lord_sentence} The karaka: {karaka_sentence} {varga}"
-            f"{_link_sentence(chart, lord_key, area['karaka'], language)}{period_bit}"
+            f"{_link_sentence(chart, lord_key, area['karaka'], language)}"
+            f"{_house_sentence(chart, house, language)}{_yoga_sentence(chart, language, houses={house})}{period_bit}"
         )
         title = area["en"]
     return Prediction(
@@ -444,6 +447,68 @@ def _transit_sentence(planet: str, house: int, mark: str, language: str) -> str:
     if hindi:
         return f"{name} भाव {house} में हैं, {label}: {effect}।"
     return f"{name} is in house {house}, {label}: {effect}."
+
+
+def _house_sentence(chart: KundliResponse, house: int, language: str) -> str:
+    if chart.houses is None:
+        return ""
+    row = next((item for item in chart.houses.houses if item.house == house), None)
+    if row is None:
+        return ""
+    hindi = language == "hi"
+    lord = planet_name(row.lord, row.lord.title(), language)
+    aspects = [planet_name(hit.planet, hit.planet.title(), language) for hit in row.aspected_by]
+    combos = [item for item in row.combinations if item.kind in {"conjunction", "mutual_aspect", "exchange", "occupation", "shared_lord"}]
+    if hindi:
+        aspect_bit = f" इस भाव पर {', '.join(aspects)} की दृष्टि है।" if aspects else " इस भाव पर किसी शास्त्रीय ग्रह की दृष्टि नहीं है।"
+        combo_bit = ""
+        if combos:
+            combo_bit = " भाव सम्बन्ध: " + "; ".join(f"{item.houses[0]}-{item.houses[1]}" for item in combos) + "।"
+        return f" भावेश {lord} भाव {row.lord_house} में हैं।{aspect_bit}{combo_bit}"
+    aspect_bit = (
+        f" {', '.join(aspects)} aspect this house."
+        if aspects
+        else " No classical graha aspects this house."
+    )
+    combo_bit = ""
+    if combos:
+        combo_bit = " House links: " + "; ".join(f"{item.houses[0]}-{item.houses[1]} {item.kind}" for item in combos) + "."
+    return f" The lord {lord} occupies house {row.lord_house}.{aspect_bit}{combo_bit}"
+
+
+_AREA_FAMILIES = {
+    2: {"dhana"},
+    5: {"raja"},
+    6: {"viparita"},
+    10: {"raja"},
+    11: {"dhana"},
+}
+
+
+def _yoga_sentence(
+    chart: KundliResponse,
+    language: str,
+    families: set[str] | None = None,
+    houses: set[int] | None = None,
+) -> str:
+    if chart.yogas is None:
+        return ""
+    wanted = set(families or ())
+    if houses:
+        for house in houses:
+            wanted |= _AREA_FAMILIES.get(house, set())
+    formed = [
+        item
+        for item in chart.yogas.yogas
+        if item.family in wanted and item.status in {"formed", "modified", "weakened", "cancelled"}
+    ]
+    if not formed:
+        return ""
+    hindi = language == "hi"
+    names = [f"{item.name} ({item.status})" for item in formed[:4]]
+    if hindi:
+        return " योग: " + "; ".join(names) + "।"
+    return " Yogas read here: " + "; ".join(names) + "."
 
 
 def _sources_for(keys: tuple[str, ...], by_line: dict[str, ReadingLine]) -> list[ReadingSource]:
