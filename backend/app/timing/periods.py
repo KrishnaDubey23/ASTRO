@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -30,6 +31,7 @@ from app.timing.vimshottari import (
     antardashas,
     balance_years,
     format_years,
+    Span,
     full_mahadashas,
     mahadashas_from_birth,
 )
@@ -41,6 +43,31 @@ _MARK_HI = {
     "inauspicious": "अशुभ",
     "obstructed": "वेध से बाधित",
 }
+
+
+@dataclass(frozen=True)
+class TimingFacts:
+    as_of: datetime
+    opening_lord: str
+    elapsed: float
+    remaining: float
+    mahadasha: Span | None
+    antardasha: Span | None
+    houses: dict[str, int]
+    marks: dict[str, str]
+
+
+def timing_facts(chart: KundliResponse, moment: datetime | None = None) -> TimingFacts:
+    as_of = _as_of(chart, moment)
+    moon = next(row for row in chart.planets if row.id == "moon")
+    birth = datetime.fromisoformat(chart.calculation.utc_datetime.replace("Z", "+00:00"))
+    lord, elapsed, remaining = balance_years(moon.longitude)
+    spans = full_mahadashas(birth, moon.longitude)
+    maha = active(spans, as_of)
+    antar = active(antardashas(maha), as_of) if maha else None
+    houses = _houses(_sky(chart, as_of), moon.sign_index)
+    marks = {key: transit_mark(key, houses[key], houses) for key in _GRAHAS}
+    return TimingFacts(as_of, lord, elapsed, remaining, maha, antar, houses, marks)
 
 
 def timing_lines(chart: KundliResponse, language: str, moment: datetime | None = None) -> list[ReadingLine]:

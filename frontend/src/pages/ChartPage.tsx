@@ -4,6 +4,7 @@ import { BirthSummary } from "../components/BirthSummary";
 import { ChartChat } from "../components/ChartChat";
 import { ChartExplorer } from "../components/ChartExplorer";
 import { PlanetaryTable } from "../components/PlanetaryTable";
+import { PredictionPanel } from "../components/PredictionPanel";
 import { ReadingPanel } from "../components/ReadingPanel";
 import { errorMessage, fetchKundli } from "../services/api";
 import type { Kundli } from "../types/kundli";
@@ -65,15 +66,18 @@ export function ChartPage() {
             </section>
             <ChartExplorer charts={chart.divisional_charts} />
             {chart.reading && (
-              <ReadingPanel
-                reading={chart.reading}
-                onLanguageChange={(language) => {
-                  if (!chartId) return;
-                  fetchKundli(chartId, language)
-                    .then(setChart)
-                    .catch((caught: unknown) => setError(errorMessage(caught)));
-                }}
-              />
+              <>
+                <PredictionPanel
+                  reading={chart.reading}
+                  onLanguageChange={(language) => {
+                    if (!chartId) return;
+                    fetchKundli(chartId, language)
+                      .then(setChart)
+                      .catch((caught: unknown) => setError(errorMessage(caught)));
+                  }}
+                />
+                <ReadingPanel reading={chart.reading} />
+              </>
             )}
             <p className="max-w-3xl text-sm leading-6 text-muted">{chart.calculation.disclaimer}</p>
           </div>

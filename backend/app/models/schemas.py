@@ -200,11 +200,20 @@ class ReadingLine(BaseModel):
     sources: list[ReadingSource] = []
 
 
+class Prediction(BaseModel):
+    id: str
+    title: str
+    text: str
+    basis: list[str] = []
+    sources: list[ReadingSource] = []
+
+
 class ChartReading(BaseModel):
     language: LanguageKey = "en"
     summary: str
     method: list[str]
     lines: list[ReadingLine]
+    predictions: list[Prediction] = []
     withheld_divisions: list[int]
     source_count: int = 0
     books_used: list[str] = []

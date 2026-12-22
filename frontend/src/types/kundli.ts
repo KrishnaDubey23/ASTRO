@@ -127,11 +127,20 @@ export interface ReadingLine {
   sources: ReadingSource[];
 }
 
+export interface Prediction {
+  id: string;
+  title: string;
+  text: string;
+  basis: string[];
+  sources: ReadingSource[];
+}
+
 export interface ChartReading {
   language: "en" | "hi";
   summary: string;
   method: string[];
   lines: ReadingLine[];
+  predictions: Prediction[];
   withheld_divisions: number[];
   source_count: number;
   books_used: string[];

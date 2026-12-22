@@ -12,6 +12,7 @@ from __future__ import annotations
 from app.engine.nakshatra import NAKSHATRAS
 from app.knowledge.retrieve import PlacementQuery, knowledge_status, match_placement
 from app.models.schemas import ChartReading, KundliResponse, ReadingFactor, ReadingLine, ReadingSource
+from app.reading.predict import build_predictions
 from app.reading.i18n import (
     dignity_text,
     house_label,
@@ -249,6 +250,7 @@ def build_reading(chart: KundliResponse, language: str = "en", as_of=None) -> Ch
         summary=summary,
         method=METHOD_HI if language == "hi" else METHOD_EN,
         lines=lines,
+        predictions=build_predictions(chart, language, as_of, lines),
         withheld_divisions=withheld,
         source_count=source_count,
         books_used=books_used,

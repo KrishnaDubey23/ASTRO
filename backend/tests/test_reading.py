@@ -63,6 +63,41 @@ def test_reading_uses_lagna_moon_and_house_and_withholds_unverified_charts() -> 
     assert navamsha.lagna_sign in d9.text
 
 
+def test_predictions_read_this_chart_and_differ_by_birth() -> None:
+    from datetime import datetime, timezone
+
+    moment = datetime(2026, 12, 22, tzinfo=timezone.utc)
+    chart = compute_chart(_birth())
+    assert chart.reading is not None
+    cards = {item.id: item for item in chart.reading.predictions}
+    moon = next(row for row in chart.planets if row.id == "moon")
+    assert {"nature", "period", "year", "today", "career", "marriage", "wealth"} <= set(cards)
+    assert moon.sign in cards["nature"].text
+    assert moon.nakshatra in cards["nature"].text
+    assert "D13" not in cards["career"].text
+    assert "withheld" not in cards["marriage"].text
+    other = compute_chart(_birth(time_of_birth="18:30:00"))
+    assert other.reading is not None
+    other_nature = next(item for item in other.reading.predictions if item.id == "nature")
+    other_period = next(item for item in other.reading.predictions if item.id == "period")
+    first_period = cards["period"]
+    rebuilt = compute_chart(_birth())
+    from app.reading.build import build_reading
+
+    dated = build_reading(rebuilt, as_of=moment)
+    dated_period = next(item for item in dated.predictions if item.id == "period")
+    assert dated_period.text
+    assert other_nature.text != cards["nature"].text or other_period.text != first_period.text
+
+
+def test_hindi_predictions_use_hindi_chart_words() -> None:
+    chart = compute_chart(_birth(), language="hi")
+    assert chart.reading is not None
+    nature = next(item for item in chart.reading.predictions if item.id == "nature")
+    assert "चंद्र" in nature.text
+    assert "वृषभ" in nature.text
+
+
 def test_same_moon_sign_is_not_treated_as_the_same_reading() -> None:
     first = compute_chart(_birth())
     second = compute_chart(_birth(time_of_birth="18:30:00"))
