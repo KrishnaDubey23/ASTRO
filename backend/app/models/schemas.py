@@ -220,6 +220,53 @@ class ChartReading(BaseModel):
     knowledge_ready: bool = False
 
 
+class AspectHit(BaseModel):
+    target: str
+    house_from: int
+    kind: str
+    target_sign: str
+
+
+class FriendshipLink(BaseModel):
+    planet: str
+    relation: str
+
+
+class GrahaRelation(BaseModel):
+    planet: str
+    sign_index: int
+    sign: str
+    house: int
+    conjunct: list[str]
+    aspects: list[AspectHit]
+    aspected_by: list[str]
+    mutual_aspects: list[str]
+    dispositor: str
+    dispositor_chain: list[str]
+    dispositor_relation: str | None
+    houses_owned: list[int]
+    functional: str
+    yogakaraka: bool
+    maraka: bool
+    kendradhipati: bool
+    friendships: list[FriendshipLink]
+
+
+class Parivartana(BaseModel):
+    first: str
+    second: str
+    first_house: int
+    second_house: int
+    first_sign: str
+    second_sign: str
+
+
+class ChartRelations(BaseModel):
+    rule: str
+    grahas: list[GrahaRelation]
+    exchanges: list[Parivartana]
+
+
 class KundliResponse(BaseModel):
     chart_id: str
     generated_at: str
@@ -230,6 +277,7 @@ class KundliResponse(BaseModel):
     planets: list[PlanetRow]
     cusps: list[CuspRow]
     divisional_charts: list[DivisionalChart]
+    relations: ChartRelations | None = None
     reading: ChartReading | None = None
 
 

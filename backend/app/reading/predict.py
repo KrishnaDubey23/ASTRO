@@ -327,7 +327,8 @@ def _area(chart, facts, area: dict, language: str, by_id: dict, by_line: dict[st
         held = f"भाव {house} ({house_sign}) में {occupant_names} हैं।" if occupants else f"भाव {house} ({house_sign}) खाली है।"
         text = (
             f"{area['hi']} का फल {subject} से पढ़ा जाता है। {held} "
-            f"भावेश: {lord_sentence} कारक: {karaka_sentence} {varga}{period_bit}"
+            f"भावेश: {lord_sentence} कारक: {karaka_sentence} {varga}"
+            f"{_link_sentence(chart, lord_key, area['karaka'], language)}{period_bit}"
         )
         title = area["hi"]
     else:
@@ -338,7 +339,8 @@ def _area(chart, facts, area: dict, language: str, by_id: dict, by_line: dict[st
         )
         text = (
             f"{lead} {subject}. {held} "
-            f"The house lord: {lord_sentence} The karaka: {karaka_sentence} {varga}{period_bit}"
+            f"The house lord: {lord_sentence} The karaka: {karaka_sentence} {varga}"
+            f"{_link_sentence(chart, lord_key, area['karaka'], language)}{period_bit}"
         )
         title = area["en"]
     return Prediction(
@@ -348,6 +350,46 @@ def _area(chart, facts, area: dict, language: str, by_id: dict, by_line: dict[st
         basis=[f"House {house}", planet_name(lord_key, lord_key.title(), language), f"D{area['division']}"],
         sources=_sources_for((area["karaka"], lord_key, f"d{area['division']}"), by_line),
     )
+
+
+def _link_sentence(chart: KundliResponse, lord_key: str, karaka: str, language: str) -> str:
+    if chart.relations is None:
+        return ""
+    by_planet = {item.planet: item for item in chart.relations.grahas}
+    keys = [lord_key] if lord_key == karaka else [lord_key, karaka]
+    bits = [_one_link(by_planet.get(key), language) for key in keys]
+    spoken = " ".join(bit for bit in bits if bit)
+    return f" {spoken}" if spoken else ""
+
+
+def _one_link(relation, language: str) -> str:
+    if relation is None:
+        return ""
+    name = planet_name(relation.planet, relation.planet.title(), language)
+    dispositor = planet_name(relation.dispositor, relation.dispositor.title(), language)
+    conjunct = [planet_name(key, key.title(), language) for key in relation.conjunct]
+    aspected = [planet_name(key, key.title(), language) for key in relation.aspected_by]
+    if language == "hi":
+        status = {
+            "yogakaraka": "योगकारक",
+            "benefic": "शुभ",
+            "malefic": "अशुभ",
+            "neutral": "सम",
+        }.get(relation.functional, relation.functional)
+        parts = [f"{name} का स्वामी {dispositor} हैं"]
+        if conjunct:
+            parts.append(_join(conjunct, True) + " के साथ हैं")
+        if aspected:
+            parts.append(_join(aspected, True) + " की दृष्टि में हैं")
+        parts.append(f"इस लग्न के लिए {status}")
+        return "। ".join(parts) + "।"
+    parts = [f"{name} is disposed by {dispositor}"]
+    if conjunct:
+        parts.append("shares its sign with " + " and ".join(conjunct))
+    if aspected:
+        parts.append("receives the aspect of " + " and ".join(aspected))
+    parts.append(f"and is a functional {relation.functional} for this lagna")
+    return ", ".join(parts) + "."
 
 
 def _placed(chart: KundliResponse, key: str, language: str) -> str:

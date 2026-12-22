@@ -102,7 +102,55 @@ export interface Kundli {
   planets: PlanetRow[];
   cusps: CuspRow[];
   divisional_charts: DivisionalChart[];
+  relations: ChartRelations | null;
   reading: ChartReading | null;
+}
+
+export interface AspectHit {
+  target: string;
+  house_from: number;
+  kind: string;
+  target_sign: string;
+}
+
+export interface FriendshipLink {
+  planet: string;
+  relation: string;
+}
+
+export interface GrahaRelation {
+  planet: string;
+  sign_index: number;
+  sign: string;
+  house: number;
+  conjunct: string[];
+  aspects: AspectHit[];
+  aspected_by: string[];
+  mutual_aspects: string[];
+  dispositor: string;
+  dispositor_chain: string[];
+  dispositor_relation: string | null;
+  houses_owned: number[];
+  functional: string;
+  yogakaraka: boolean;
+  maraka: boolean;
+  kendradhipati: boolean;
+  friendships: FriendshipLink[];
+}
+
+export interface Parivartana {
+  first: string;
+  second: string;
+  first_house: number;
+  second_house: number;
+  first_sign: string;
+  second_sign: string;
+}
+
+export interface ChartRelations {
+  rule: string;
+  grahas: GrahaRelation[];
+  exchanges: Parivartana[];
 }
 
 export interface ReadingFactor {

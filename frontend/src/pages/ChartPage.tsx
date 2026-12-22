@@ -6,6 +6,7 @@ import { ChartExplorer } from "../components/ChartExplorer";
 import { PlanetaryTable } from "../components/PlanetaryTable";
 import { PredictionPanel } from "../components/PredictionPanel";
 import { ReadingPanel } from "../components/ReadingPanel";
+import { RelationshipPanel } from "../components/RelationshipPanel";
 import { errorMessage, fetchKundli } from "../services/api";
 import type { Kundli } from "../types/kundli";
 
@@ -65,6 +66,7 @@ export function ChartPage() {
               <PlanetaryTable chart={chart} />
             </section>
             <ChartExplorer charts={chart.divisional_charts} />
+            <RelationshipPanel chart={chart} />
             {chart.reading && (
               <>
                 <PredictionPanel

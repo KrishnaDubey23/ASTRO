@@ -18,6 +18,7 @@ from app.engine.houses import house_from_cusps, sign_of, whole_sign_house
 from app.engine.nakshatra import nakshatra_name
 from app.models.schemas import CalculationInput, KundliResponse
 from app.reading import build_reading
+from app.relations import build_relations
 from app.services.geocoding import require_matching_timezone
 
 DISCLAIMER = (
@@ -142,6 +143,7 @@ def compute_chart(birth: CalculationInput, language: str = "en") -> KundliRespon
         "divisional_charts": charts,
     }
     chart = KundliResponse.model_validate(response)
+    chart.relations = build_relations(chart)
     chart.reading = build_reading(chart, language=language)
     return chart
 

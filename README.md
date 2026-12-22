@@ -10,6 +10,8 @@ Swiss Ephemeris is dual-licensed: GNU AGPL, or a paid professional license from 
 
 The repository includes Swiss Ephemeris planet and Moon files for 1800–2399 in `backend/ephe`. Dates in that span use those files. Other dates, or a checkout without the files, use the built-in Moshier ephemeris and say so in the response. `SWISSEPH_PATH` can point at another directory of `.se1` files.
 
+The chart page also lists planetary relationships: conjunctions, Parashari aspects, mutual aspects, dispositors, sign exchanges, natural friendships, and functional status from the lagna. Predictions use those links when they read a house lord or a karaka.
+
 The chart page shows predictions for nature, the current period, this year, today, and the main life areas. Each prediction is assembled from the calculated ascendant, grahas, Vimshottari period, Moon transits, and the vargas whose sign rule is documented. The reading lines remain on the page as the working notes behind those predictions. Unverified divisions are not read.
 
 The chart page also has a side panel for questions. The chat reads this chart, a matching book passage when one names the same placement, and the short term notes already used by the desk, then answers in that voice. The reading lines stay on the reading panel. A cited book is named with its page. The chat does not turn a question into a dated prediction.
@@ -53,7 +55,7 @@ cd backend
 ..\.venv\Scripts\python -m pytest
 ```
 
-The last run of this suite was 104 passed. That result is from executing the tests, not from a claimed total.
+The last run of this suite was 108 passed. That result is from executing the tests, not from a claimed total.
 
 ## What is calculated
 
