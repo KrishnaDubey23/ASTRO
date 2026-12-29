@@ -12,6 +12,7 @@ from app.knowledge.normalize import (
     find_planets,
     find_signs,
     latin_ratio,
+    text_is_readable,
 )
 from app.knowledge.placements import placement_keys
 
@@ -131,9 +132,11 @@ def _clip(text: str, limit: int = 900) -> str:
 def _usable(text: str) -> bool:
     if len(text) < 70:
         return False
-    if latin_ratio(text) < 0.55 and not re.search(r"[\u0900-\u097F]", text):
-        return False
-    return True
+    if text_is_readable(text):
+        return True
+    if latin_ratio(text) >= 0.55:
+        return True
+    return False
 
 
 def _language(text: str) -> str:

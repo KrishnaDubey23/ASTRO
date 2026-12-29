@@ -33,7 +33,13 @@ def ingest_books() -> dict:
             print(f"missing {book.filename}")
             continue
         print(f"reading {book.title}")
-        pages = extract_pdf_pages(path, work_dir)
+        try:
+            pages = extract_pdf_pages(path, work_dir)
+        except Exception as exc:
+            record["error"] = str(exc)
+            books.append(record)
+            print(f"  failed {exc}")
+            continue
         record["pages"] = len(pages)
         book_passages: list[Passage] = []
         for page_number, text, method in pages:

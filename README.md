@@ -22,14 +22,14 @@ The chart page also has a side panel for questions. The chat reads this chart, a
 
 Life, year and day lines follow Phaladeepika. The life periods start from the Moon's nakshatra, using the chapter 19 lords and the longitude balance on page 176. The year is the mahadasha and antardasha in force on the reading date, from chapter 21, together with Jupiter and Saturn counted from the natal Moon. The day counts today's sidereal transits from the natal Moon and marks the houses named in chapter 26. Two births with different Moon nakshatras or Moon signs therefore receive different period and transit lines.
 
-Classical books in `Books/` can be ingested into a local index. A passage is attached to a reading line only when it names the same graha and the same sign, house or nakshatra that was calculated. The extracted text is the English translation in those PDFs. Hindi or Sanskrit printed in a custom font or as a scan is not treated as readable Hindi unless OCR recovers it. The reading language can be English or Hindi. Source passages stay in the language recovered from the book.
+Classical books in `Books/` can be ingested into a local index. A passage is attached to a reading line only when it names the same graha and the same sign, house or nakshatra that was calculated. Chat questions use the same rule: a cited passage must name the graha, house, sign or nakshatra asked about in this chart. The extracted text is the English or Hindi recovered from those PDFs. A custom-font text layer or a scan is read with OCR. Hindi pages use Tesseract with the Hindi language data in `backend/data/tessdata`. The reading language can be English or Hindi. Source passages stay in the language recovered from the book.
 
 ```text
 cd backend
 ..\.venv\Scripts\python -m app.knowledge.ingest
 ```
 
-The index is written to `backend/data/knowledge`. One of the Saravali files is a scan, so that book is read with Windows OCR and takes longer.
+The index is written to `backend/data/knowledge`. Scans and unreadable text layers are read with OCR, so a full ingest takes longer than the chart calculation.
 
 ## Run
 

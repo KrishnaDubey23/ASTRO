@@ -77,7 +77,7 @@ def search_passages(needles: list[str], limit: int = 2) -> list[MatchedPassage]:
     folded_needles = []
     for needle in needles:
         folded = fold(needle)
-        if len(folded) >= 4 and folded not in folded_needles:
+        if len(folded) >= 3 and folded not in folded_needles:
             folded_needles.append(folded)
     if not folded_needles:
         return []
@@ -130,7 +130,7 @@ def _clip(text: str, needle: str, limit: int) -> str:
     return snippet
 
 
-def match_placement(query: PlacementQuery, limit: int = 2) -> list[MatchedPassage]:
+def match_placement(query: PlacementQuery, limit: int = 3) -> list[MatchedPassage]:
     index = load_index()
     if not index.ready:
         return []

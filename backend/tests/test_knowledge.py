@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 
+from app.knowledge.catalog import BOOKS
 from app.knowledge.chunk import passages_from_page
+from app.knowledge.normalize import text_is_readable
 from app.knowledge.retrieve import PlacementQuery, match_placement
 from app.knowledge.store import clear_index_cache, save_index
 from app.models.schemas import CalculationInput
@@ -26,6 +28,28 @@ def _birth(**overrides: object) -> CalculationInput:
     }
     payload.update(overrides)
     return CalculationInput.model_validate(payload)
+
+
+def test_catalog_lists_every_local_book() -> None:
+    names = {book.filename for book in BOOKS}
+    assert "vedic-astrology-an-integrated-approach2.pdf" in names
+    assert "NMPB.pdf" in names
+    assert "Nakshatra Jyotish.pdf" in names
+    assert len(BOOKS) == 23
+    assert len({book.id for book in BOOKS}) == 23
+
+
+def test_garbled_custom_font_is_not_readable() -> None:
+    garbled = "नक्षत्रममाहहेश्वररी 20 रहेवितरी कहे प्ररम चरर ममें जन्म लहेनहे विमालमा रमाजपद दपूसरहे चरर ममें"
+    hindi = (
+        "रेवती के प्रथम चरण में जन्म लेने वाला राजपद पाता है और दूसरे चरण में "
+        "सचिव पद पाता है। तीसरे चरण में जन्म लेने वाला सम्पन्न होता है और चौथे चरण में "
+        "बहुत कष्ट पाता है। यह फल इस नक्षत्र के लिए कहा गया है।"
+    )
+    english = "If Jupiter occupies Cancer, the native is learned and honoured by others."
+    assert text_is_readable(garbled) is False
+    assert text_is_readable(hindi) is True
+    assert text_is_readable(english) is True
 
 
 def test_passage_tags_keep_planet_and_sign_together() -> None:

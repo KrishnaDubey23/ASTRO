@@ -11,12 +11,13 @@ from datetime import datetime
 
 from app.chat.glossary import matching_terms
 from app.knowledge.normalize import find_houses, find_nakshatras, find_planets, find_signs
-from app.knowledge.retrieve import knowledge_status, search_passages
+from app.knowledge.retrieve import PlacementQuery, knowledge_status, match_placement, search_passages
 from app.models.schemas import ChatReply, KundliResponse, PlanetRow, ReadingLine, ReadingSource
 from app.houses import build_houses
 from app.reading.build import build_reading
 from app.yogas import build_yogas
 from app.reading.i18n import dignity_text, house_label, nakshatra_name, planet_name, role_text, sign_label, sign_name
+from app.engine.nakshatra import NAKSHATRAS
 from app.reading.tables import dignity
 from app.timing.gochara import (
     JUPITER_HOUSE,
@@ -73,7 +74,7 @@ def answer_chart(
         paragraphs.append(_term_answer(glossary[0], chart, language))
         sources.extend(_sources(by_id.get("moon")))
         if not sources:
-            sources.extend(_book_sources(question))
+            sources.extend(_book_sources(chart, question))
 
     if _hits(folded, _LIFE) or _bare_life(folded):
         paragraphs.append(_life_answer(by_id.get("life"), by_id.get("year"), language))
@@ -118,6 +119,10 @@ def answer_chart(
 
     if _hits(folded, ("yoga", "yogas", "योग")):
         paragraphs.append(_yoga_answer(chart, language))
+        if chart.yogas is not None:
+            for item in chart.yogas.yogas:
+                if item.excerpt is not None:
+                    sources.append(item.excerpt)
         used.add("yoga")
 
     for words, topic in _TOPICS:
@@ -166,7 +171,8 @@ def answer_chart(
             else "This is a traditional reading of this chart and the named rule."
         )
 
-    return ChatReply(answer="\n\n".join(paragraphs), sources=_unique(sources)[:3], grounded=True)
+    sources.extend(_asked_book_sources(chart, question))
+    return ChatReply(answer="\n\n".join(paragraphs), sources=_unique(sources)[:4], grounded=True)
 
 
 def _personal(folded: str, question: str) -> bool:
@@ -600,16 +606,94 @@ def _topic_sources(topic: str, by_id: dict[str, ReadingLine]) -> list[ReadingSou
     return sources
 
 
-def _book_sources(question: str) -> list[ReadingSource]:
+def _book_sources(chart: KundliResponse, question: str) -> list[ReadingSource]:
+    sources = _asked_book_sources(chart, question)
+    if sources:
+        return sources
     needles = []
     folded = question.lower()
     for word, needle in (("nakshatra", "nakshatra"), ("नक्षत्र", "nakshatra"), ("dasha", "dasa"), ("dasa", "dasa"), ("transit", "transit"), ("गोचर", "transit")):
         if word in folded:
             needles.append(needle)
-    sources: list[ReadingSource] = []
     for item in search_passages(needles, limit=1):
         sources.append(ReadingSource(book=item.book, page=item.page, language=item.language, match=item.match, text=item.text))
     return sources
+
+
+def _asked_book_sources(chart: KundliResponse, question: str) -> list[ReadingSource]:
+    """Attach passages that name the placement asked about in this chart."""
+    sources: list[ReadingSource] = []
+    by_planet = {row.id: row for row in chart.planets}
+    asked_planets = [key for key in find_planets(question) if key != "lagna" or "lagna" in question.lower() or "ascendant" in question.lower() or "लग्न" in question]
+    if "lagna" in find_planets(question) and "lagna" not in asked_planets:
+        asked_planets.append("lagna")
+    for key in asked_planets:
+        row = chart.ascendant if key == "lagna" else by_planet.get(key)
+        if row is None:
+            continue
+        sources.extend(_placement_sources(key, row))
+    asked_signs = set(find_signs(question))
+    if asked_signs:
+        for row in (chart.ascendant, *chart.planets):
+            if row.sign_index in asked_signs and row.id not in {"uranus", "neptune", "pluto"}:
+                sources.extend(_placement_sources(row.id, row))
+    asked_houses = set(_houses_in(question))
+    if asked_houses:
+        for row in chart.planets:
+            if row.house in asked_houses and row.id not in {"uranus", "neptune", "pluto"}:
+                sources.extend(_placement_sources(row.id, row))
+        if chart.houses is not None:
+            for house in asked_houses:
+                house_row = next((item for item in chart.houses.houses if item.house == house), None)
+                if house_row is None:
+                    continue
+                lord_row = by_planet.get(house_row.lord)
+                if lord_row is not None:
+                    sources.extend(_placement_sources(house_row.lord, lord_row))
+    asked_naks = set(find_nakshatras(question))
+    if asked_naks:
+        for row in (chart.ascendant, *chart.planets):
+            nak_index = _nakshatra_index(row.nakshatra)
+            if nak_index in asked_naks and row.id not in {"uranus", "neptune", "pluto"}:
+                sources.extend(_placement_sources(row.id, row))
+    folded = question.lower()
+    topic_planets = []
+    if any(word in folded or word in question for word in ("marriage", "spouse", "wife", "husband", "विवाह", "पत्नी", "पति")):
+        topic_planets.append("venus")
+    if any(word in folded or word in question for word in ("career", "job", "profession", "करियर", "नौकरी")):
+        topic_planets.extend(("sun", "saturn"))
+    if any(word in folded or word in question for word in ("child", "children", "संतान")):
+        topic_planets.append("jupiter")
+    if any(word in folded or word in question for word in ("money", "wealth", "finance", "धन", "पैसा")):
+        topic_planets.append("jupiter")
+    for key in topic_planets:
+        row = by_planet.get(key)
+        if row is not None:
+            sources.extend(_placement_sources(key, row))
+    return sources
+
+
+def _nakshatra_index(name: str) -> int | None:
+    try:
+        return NAKSHATRAS.index(name)
+    except ValueError:
+        return None
+
+
+def _placement_sources(planet: str, row: PlanetRow) -> list[ReadingSource]:
+    matches = match_placement(
+        PlacementQuery(
+            planet=planet,
+            sign_index=row.sign_index,
+            house=row.house,
+            nakshatra_index=_nakshatra_index(row.nakshatra),
+        ),
+        limit=2,
+    )
+    return [
+        ReadingSource(book=item.book, page=item.page, language=item.language, match=item.match, text=item.text)
+        for item in matches
+    ]
 
 
 def _unique(sources: list[ReadingSource]) -> list[ReadingSource]:

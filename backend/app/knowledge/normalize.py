@@ -69,19 +69,40 @@ NAKSHATRA_ALIASES: tuple[tuple[str, ...], ...] = (
 )
 
 HOUSE_WORDS: tuple[tuple[int, tuple[str, ...]], ...] = (
-    (1, ("1st house", "first house", "tanu bhava", "lagna bhava")),
-    (2, ("2nd house", "second house", "dhana bhava")),
-    (3, ("3rd house", "third house", "sahaja bhava")),
-    (4, ("4th house", "fourth house", "sukha bhava")),
-    (5, ("5th house", "fifth house", "putra bhava")),
-    (6, ("6th house", "sixth house", "ripu bhava")),
-    (7, ("7th house", "seventh house", "yuvati bhava", "kalatra bhava")),
-    (8, ("8th house", "eighth house", "randhra bhava")),
-    (9, ("9th house", "ninth house", "dharma bhava")),
-    (10, ("10th house", "tenth house", "karma bhava")),
-    (11, ("11th house", "eleventh house", "labha bhava")),
-    (12, ("12th house", "twelfth house", "vyaya bhava")),
+    (1, ("1st house", "first house", "tanu bhava", "lagna bhava", "प्रथम भाव", "पहले भाव", "लग्न भाव")),
+    (2, ("2nd house", "second house", "dhana bhava", "द्वितीय भाव", "दूसरे भाव", "धन भाव")),
+    (3, ("3rd house", "third house", "sahaja bhava", "तृतीय भाव", "तीसरे भाव")),
+    (4, ("4th house", "fourth house", "sukha bhava", "चतुर्थ भाव", "चौथे भाव")),
+    (5, ("5th house", "fifth house", "putra bhava", "पंचम भाव", "पाँचवें भाव", "पांचवें भाव")),
+    (6, ("6th house", "sixth house", "ripu bhava", "षष्ठ भाव", "छठे भाव")),
+    (7, ("7th house", "seventh house", "yuvati bhava", "kalatra bhava", "सप्तम भाव", "सातवें भाव")),
+    (8, ("8th house", "eighth house", "randhra bhava", "अष्टम भाव", "आठवें भाव")),
+    (9, ("9th house", "ninth house", "dharma bhava", "नवम भाव", "नौवें भाव")),
+    (10, ("10th house", "tenth house", "karma bhava", "दशम भाव", "दसवें भाव")),
+    (11, ("11th house", "eleventh house", "labha bhava", "एकादश भाव", "ग्यारहवें भाव")),
+    (12, ("12th house", "twelfth house", "vyaya bhava", "द्वादश भाव", "बारहवें भाव")),
 )
+
+_HINDI_TOKENS = {
+    "में",
+    "है",
+    "का",
+    "की",
+    "के",
+    "और",
+    "से",
+    "को",
+    "यह",
+    "हैं",
+    "पर",
+    "एक",
+    "लिए",
+    "इस",
+    "उस",
+    "जो",
+    "तो",
+    "भी",
+}
 
 _OCR_FIXES = (
     (r"juplter", "jupiter"),
@@ -124,6 +145,20 @@ def latin_ratio(text: str) -> float:
         return 0.0
     latin = sum(1 for char in letters if "a" <= char.lower() <= "z")
     return latin / len(letters)
+
+
+def text_is_readable(text: str) -> bool:
+    """True when a text layer or OCR page can be indexed."""
+    cleaned = clean_text(text)
+    if len(cleaned) < 40:
+        return False
+    if latin_ratio(cleaned) >= 0.55:
+        return True
+    tokens = re.findall(r"[\u0900-\u097F]+", cleaned)
+    if not tokens:
+        return False
+    hits = sum(1 for token in tokens if token in _HINDI_TOKENS)
+    return hits >= 8 and ("में" in tokens or "है" in tokens)
 
 
 def find_planets(text: str) -> tuple[str, ...]:
@@ -182,5 +217,5 @@ def find_dignities(text: str) -> tuple[str, ...]:
 
 def _has_alias(folded: str, alias: str) -> bool:
     if re.search(r"[\u0900-\u097F]", alias):
-        return alias in folded
+        return re.search(rf"(?<![\u0900-\u097F]){re.escape(alias)}(?![\u0900-\u097F])", folded) is not None
     return re.search(rf"\b{re.escape(alias)}\b", folded) is not None
