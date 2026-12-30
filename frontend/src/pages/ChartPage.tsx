@@ -12,27 +12,34 @@ import { YogaPanel } from "../components/YogaPanel";
 import { errorMessage, fetchKundli } from "../services/api";
 import type { Kundli } from "../types/kundli";
 
+type ChartLoad = {
+  id: string;
+  chart: Kundli | null;
+  error: string | null;
+};
+
 export function ChartPage() {
   const { chartId } = useParams();
-  const [chart, setChart] = useState<Kundli | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [load, setLoad] = useState<ChartLoad | null>(null);
 
   useEffect(() => {
     if (!chartId) return;
     let cancelled = false;
-    setChart(null);
-    setError(null);
     fetchKundli(chartId)
       .then((loaded) => {
-        if (!cancelled) setChart(loaded);
+        if (!cancelled) setLoad({ id: chartId, chart: loaded, error: null });
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(errorMessage(caught));
+        if (!cancelled) setLoad({ id: chartId, chart: null, error: errorMessage(caught) });
       });
     return () => {
       cancelled = true;
     };
   }, [chartId]);
+
+  const ready = Boolean(chartId) && load?.id === chartId;
+  const chart = ready ? load?.chart ?? null : null;
+  const error = ready ? load?.error ?? null : null;
 
   return (
     <div className="mx-auto max-w-[1400px] px-5 py-8 sm:py-12">
@@ -78,8 +85,14 @@ export function ChartPage() {
                   onLanguageChange={(language) => {
                     if (!chartId) return;
                     fetchKundli(chartId, language)
-                      .then(setChart)
-                      .catch((caught: unknown) => setError(errorMessage(caught)));
+                      .then((loaded) => setLoad({ id: chartId, chart: loaded, error: null }))
+                      .catch((caught: unknown) => {
+                        setLoad((current) =>
+                          current?.id === chartId
+                            ? { ...current, error: errorMessage(caught) }
+                            : { id: chartId, chart: null, error: errorMessage(caught) },
+                        );
+                      });
                   }}
                 />
                 <ReadingPanel reading={chart.reading} />
