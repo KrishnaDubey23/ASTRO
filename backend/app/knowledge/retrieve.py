@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from app.knowledge.chunk import Passage
@@ -18,6 +19,7 @@ class PlacementQuery:
     nakshatra_index: int | None = None
     dignity: str | None = None
     partner: str | None = None
+    owned_houses: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -130,7 +132,8 @@ def _clip(text: str, needle: str, limit: int) -> str:
     return snippet
 
 
-def match_placement(query: PlacementQuery, limit: int = 3) -> list[MatchedPassage]:
+def match_placement(query: PlacementQuery, limit: int | None = None) -> list[MatchedPassage]:
+    """Return the best matching passage from every book that names this placement."""
     index = load_index()
     if not index.ready:
         return []
@@ -155,14 +158,112 @@ def match_placement(query: PlacementQuery, limit: int = 3) -> list[MatchedPassag
                 score += 1
             scored.append((score, passage, key.replace("|", " + ")))
     scored.sort(key=lambda item: (-item[0], item[1].page, item[1].id))
+    return _one_per_book(scored, query, limit)
+
+
+def match_sign(sign_index: int, limit: int | None = None) -> list[MatchedPassage]:
+    """Return passages from every book that treat this sign as the subject."""
+    index = load_index()
+    if not index.ready:
+        return []
+    focused: list[tuple[int, Passage, str]] = []
+    fallback: list[tuple[int, Passage, str]] = []
+    for passage in index.passages:
+        if sign_index not in passage.signs:
+            continue
+        if not _sign_subject(passage.text, sign_index):
+            continue
+        score = 10
+        if passage.signs == (sign_index,):
+            score += 4
+        if passage.heading:
+            score += 2
+        if 90 <= len(passage.text) <= 480:
+            score += 1
+        item = (score, passage, f"sign:{sign_index}")
+        if len(passage.signs) <= 3:
+            focused.append(item)
+        else:
+            fallback.append((score - len(passage.signs), passage, f"sign:{sign_index}"))
+    focused.sort(key=lambda item: (-item[0], item[1].page, item[1].id))
+    fallback.sort(key=lambda item: (-item[0], item[1].page, item[1].id))
+    query = PlacementQuery(planet="lagna", sign_index=sign_index)
+    chosen = _one_per_book(focused, query, limit)
+    if limit is not None and len(chosen) >= limit:
+        return chosen
+    seen = {item.book for item in chosen}
+    extra = [item for item in _one_per_book(fallback, query, None) if item.book not in seen]
+    chosen.extend(extra)
+    if limit is not None:
+        return chosen[:limit]
+    return chosen
+
+
+def match_nakshatra(nak_index: int, limit: int | None = None) -> list[MatchedPassage]:
+    """Return passages from every book that treat this nakshatra as the subject."""
+    index = load_index()
+    if not index.ready:
+        return []
+    focused: list[tuple[int, Passage, str]] = []
+    fallback: list[tuple[int, Passage, str]] = []
+    for passage in index.passages:
+        if nak_index not in passage.nakshatras:
+            continue
+        score = 10
+        if passage.nakshatras == (nak_index,):
+            score += 4
+        if passage.heading:
+            score += 2
+        if 90 <= len(passage.text) <= 480:
+            score += 1
+        if len(passage.nakshatras) <= 3:
+            focused.append((score, passage, f"nak:{nak_index}"))
+        else:
+            fallback.append((score - len(passage.nakshatras), passage, f"nak:{nak_index}"))
+    focused.sort(key=lambda item: (-item[0], item[1].page, item[1].id))
+    fallback.sort(key=lambda item: (-item[0], item[1].page, item[1].id))
+    query = PlacementQuery(planet="moon", nakshatra_index=nak_index)
+    chosen = _one_per_book(focused, query, limit)
+    if limit is not None and len(chosen) >= limit:
+        return chosen
+    seen = {item.book for item in chosen}
+    extra = [item for item in _one_per_book(fallback, query, None) if item.book not in seen]
+    chosen.extend(extra)
+    if limit is not None:
+        return chosen[:limit]
+    return chosen
+
+
+def _sign_subject(text: str, sign_index: int) -> bool:
+    folded = fold(text)
+    for alias in SIGN_ALIASES[sign_index]:
+        token = re.escape(alias)
+        if re.search(r"[\u0900-\u097F]", alias):
+            piece = rf"(?<![\u0900-\u097F]){token}(?![\u0900-\u097F])"
+        else:
+            piece = rf"\b{token}\b"
+        if re.search(rf"{piece}\s+is\s+the\s+.{{0,16}}(?:rasi|rashi|sign)", folded):
+            return True
+        if re.search(rf"{piece}.{{0,28}}(?:lagna|ascendant|native|natives|born)", folded):
+            return True
+        if re.search(rf"(?:lagna|ascendant|born in|native of|natives of|rising).{{0,28}}{piece}", folded):
+            return True
+        if re.search(rf"{piece}\s*(?:—|-|:)\s*(?:represents|signifies)", folded):
+            return True
+    return False
+
+
+def _one_per_book(
+    scored: list[tuple[int, Passage, str]],
+    query: PlacementQuery,
+    limit: int | None,
+) -> list[MatchedPassage]:
     chosen: list[MatchedPassage] = []
     seen_books: set[str] = set()
     seen_text: set[str] = set()
     for score, passage, label in scored:
         fingerprint = passage.text[:160]
-        if fingerprint in seen_text:
-            continue
-        if passage.book_id in seen_books and len(chosen) >= 1:
+        if fingerprint in seen_text or passage.book_id in seen_books:
             continue
         chosen.append(
             MatchedPassage(
@@ -176,7 +277,7 @@ def match_placement(query: PlacementQuery, limit: int = 3) -> list[MatchedPassag
         )
         seen_books.add(passage.book_id)
         seen_text.add(fingerprint)
-        if len(chosen) >= limit:
+        if limit is not None and len(chosen) >= limit:
             break
     return chosen
 
@@ -233,4 +334,7 @@ def _query_keys(query: PlacementQuery) -> list[str]:
         keys.append(f"{query.planet}|house:{query.house}")
     if query.nakshatra_index is not None and query.planet != "lagna":
         keys.append(f"{query.planet}|nak:{query.nakshatra_index}")
+    if query.house is not None:
+        for owned in query.owned_houses:
+            keys.append(f"lord:{owned}|house:{query.house}")
     return keys

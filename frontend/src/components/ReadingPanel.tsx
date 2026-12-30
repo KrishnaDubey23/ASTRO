@@ -34,8 +34,8 @@ export function ReadingPanel({
         <p className="mt-3 max-w-2xl text-sm leading-6">{reading.summary}</p>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
           {hindi
-            ? "प्रत्येक पंक्ति गणना की गई स्थापना या नामित दशा और गोचर नियम पर लगाया गया पारंपरिक लेबल है। यह मापा गया परिणाम नहीं है। पुस्तक अंश तभी जुड़ते हैं जब वे उसी ग्रह और उसी राशि, भाव या नक्षत्र का नाम लेते हैं, या जब जीवन, वर्ष और दिन की पंक्ति उसी पृष्ठ का नियम उद्धृत करती है।"
-            : "Each line is a traditional label applied to a calculated placement, or to the named dasha and transit rule. It is not a measured result. A book passage is attached only when it names the same graha and the same sign, house or nakshatra, or when the life, year and day lines cite that page's rule."}
+            ? "प्रत्येक पंक्ति गणना की गई स्थापना या नामित दशा और गोचर नियम पर लगाया गया पारंपरिक लेबल है। यह मापा गया परिणाम नहीं है। पुस्तक अंश तब जुड़ते हैं जब वे उसी ग्रह और उसी राशि, भाव या नक्षत्र का नाम लेते हैं, जब वे उसी जन्म नक्षत्र या लग्न राशि का नाम लेते हैं, या जब जीवन, वर्ष और दिन की पंक्ति उसी पृष्ठ का नियम उद्धृत करती है। प्रत्येक मेल खाती पुस्तक एक बार दी जाती है।"
+            : "Each line is a traditional label applied to a calculated placement, or to the named dasha and transit rule. It is not a measured result. A book passage is attached when it names the same graha and the same sign, house or nakshatra, when it names the same birth star or lagna sign, or when the life, year and day lines cite that page's rule. Each matching book is listed once."}
         </p>
         {!reading.knowledge_ready && (
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">

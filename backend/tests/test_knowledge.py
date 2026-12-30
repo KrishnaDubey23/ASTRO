@@ -6,8 +6,8 @@ import json
 
 from app.knowledge.catalog import BOOKS
 from app.knowledge.chunk import passages_from_page
-from app.knowledge.normalize import text_is_readable
-from app.knowledge.retrieve import PlacementQuery, match_placement
+from app.knowledge.normalize import find_nakshatras, find_signs, text_is_readable
+from app.knowledge.retrieve import PlacementQuery, match_nakshatra, match_placement
 from app.knowledge.store import clear_index_cache, save_index
 from app.models.schemas import CalculationInput
 from app.services.kundli_service import compute_chart
@@ -37,6 +37,14 @@ def test_catalog_lists_every_local_book() -> None:
     assert "Nakshatra Jyotish.pdf" in names
     assert len(BOOKS) == 23
     assert len({book.id for book in BOOKS}) == 23
+
+
+def test_concatenated_nakshatra_and_sign_names_are_recognised() -> None:
+    assert 19 in find_nakshatras("Chapter 20 Purvashada in Sagittarius")
+    assert 20 in find_nakshatras("Chapter 21 Uttarashada")
+    assert 19 in find_nakshatras("Purva Asidha")
+    assert 8 in find_signs("9. Dhanusu")
+    assert 9 in find_signs("Makar")
 
 
 def test_garbled_custom_font_is_not_readable() -> None:
@@ -89,6 +97,52 @@ def test_retrieval_requires_the_same_planet_and_sign(tmp_path, monkeypatch) -> N
     assert missed == []
     other_planet = match_placement(PlacementQuery(planet="moon", sign_index=3, house=1))
     assert other_planet == []
+    clear_index_cache()
+
+
+def test_match_placement_keeps_one_passage_from_each_book(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KNOWLEDGE_DIR", str(tmp_path))
+    passages = passages_from_page(
+        "sample",
+        "Sample",
+        4,
+        "JUPITER IN CANCER: If Jupiter occupies Cancer, the native is learned and honoured by others.",
+    )
+    passages += passages_from_page(
+        "other",
+        "Other",
+        11,
+        "When Jupiter is placed in Cancer, the native gains teachers, counsel and a steady office.",
+    )
+    passages += passages_from_page(
+        "third",
+        "Third",
+        19,
+        "Jupiter in Cancer gives a charitable mind and respect from the people of the house.",
+    )
+    save_index(
+        passages,
+        {
+            "built_at": "test",
+            "books": [
+                {"title": "Sample", "passages": 1},
+                {"title": "Other", "passages": 1},
+                {"title": "Third", "passages": 1},
+            ],
+        },
+    )
+    matched = match_placement(PlacementQuery(planet="jupiter", sign_index=3, house=1))
+    assert {item.book for item in matched} == {"Sample", "Other", "Third"}
+    nak_passages = passages_from_page(
+        "stars",
+        "Stars",
+        7,
+        "Uttara Ashadha natives keep their word, finish difficult work and prefer a quiet public life.",
+    )
+    save_index(nak_passages, {"built_at": "test", "books": [{"title": "Stars", "passages": 1}]})
+    stars = match_nakshatra(20)
+    assert stars
+    assert stars[0].book == "Stars"
     clear_index_cache()
 
 

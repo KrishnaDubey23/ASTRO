@@ -11,7 +11,7 @@ from datetime import datetime
 
 from app.chat.glossary import matching_terms
 from app.knowledge.normalize import find_houses, find_nakshatras, find_planets, find_signs
-from app.knowledge.retrieve import PlacementQuery, knowledge_status, match_placement, search_passages
+from app.knowledge.retrieve import PlacementQuery, knowledge_status, match_nakshatra, match_placement, search_passages
 from app.models.schemas import ChatReply, KundliResponse, PlanetRow, ReadingLine, ReadingSource
 from app.houses import build_houses
 from app.reading.build import build_reading
@@ -172,7 +172,7 @@ def answer_chart(
         )
 
     sources.extend(_asked_book_sources(chart, question))
-    return ChatReply(answer="\n\n".join(paragraphs), sources=_unique(sources)[:4], grounded=True)
+    return ChatReply(answer="\n\n".join(paragraphs), sources=_unique(sources)[:12], grounded=True)
 
 
 def _personal(folded: str, question: str) -> bool:
@@ -589,7 +589,7 @@ def _houses_in(question: str) -> list[int]:
 def _sources(line: ReadingLine | None) -> list[ReadingSource]:
     if line is None:
         return []
-    return list(line.sources[:2])
+    return list(line.sources[:6])
 
 
 def _topic_sources(topic: str, by_id: dict[str, ReadingLine]) -> list[ReadingSource]:
@@ -656,6 +656,11 @@ def _asked_book_sources(chart: KundliResponse, question: str) -> list[ReadingSou
             nak_index = _nakshatra_index(row.nakshatra)
             if nak_index in asked_naks and row.id not in {"uranus", "neptune", "pluto"}:
                 sources.extend(_placement_sources(row.id, row))
+        for nak_index in asked_naks:
+            for item in match_nakshatra(nak_index):
+                sources.append(
+                    ReadingSource(book=item.book, page=item.page, language=item.language, match=item.match, text=item.text)
+                )
     folded = question.lower()
     topic_planets = []
     if any(word in folded or word in question for word in ("marriage", "spouse", "wife", "husband", "विवाह", "पत्नी", "पति")):
@@ -688,7 +693,6 @@ def _placement_sources(planet: str, row: PlanetRow) -> list[ReadingSource]:
             house=row.house,
             nakshatra_index=_nakshatra_index(row.nakshatra),
         ),
-        limit=2,
     )
     return [
         ReadingSource(book=item.book, page=item.page, language=item.language, match=item.match, text=item.text)

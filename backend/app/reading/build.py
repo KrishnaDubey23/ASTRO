@@ -10,7 +10,14 @@ positions and are not given a Parashari role.
 from __future__ import annotations
 
 from app.engine.nakshatra import NAKSHATRAS
-from app.knowledge.retrieve import PlacementQuery, knowledge_status, match_placement
+from app.knowledge.retrieve import (
+    PlacementQuery,
+    knowledge_status,
+    match_nakshatra,
+    match_placement,
+    match_sign,
+    search_passages,
+)
 from app.models.schemas import ChartReading, KundliResponse, ReadingFactor, ReadingLine, ReadingSource
 from app.reading.predict import build_predictions
 from app.reading.i18n import (
@@ -32,7 +39,7 @@ METHOD_EN = [
     "Nakshatra and pada come from the same sidereal longitude, in steps of 13°20' and 3°20'.",
     "A divisional chart is read only when that division has a documented sign rule.",
     "The sentence for a placement joins the graha's traditional role, the sign label, the house label, and the dignity.",
-    "A book passage is attached only when it names the same graha and the same sign, house or nakshatra.",
+    "A book passage is attached only when it names the same graha and the same sign, house or nakshatra. Each matching book is listed once.",
     "The same Moon sign is not treated as the same personality. Lagna, nakshatra, pada, house and the other grahas are separate facts.",
     "Life periods follow Phaladeepika chapter 19 from the Moon's nakshatra. The year is the mahadasha and antardasha in force, from chapter 21.",
     "The day and the slow transits of the year are counted from the natal Moon, using the houses named in Phaladeepika chapter 26.",
@@ -45,7 +52,7 @@ METHOD_HI = [
     "नक्षत्र और पद उसी निरयण देशांतर से आते हैं, 13°20' और 3°20' के क्रम में।",
     "वर्ग कुंडली तभी पढ़ी जाती है जब उस विभाग का राशि नियम दर्ज हो।",
     "स्थापना का वाक्य ग्रह की पारंपरिक भूमिका, राशि लेबल, भाव लेबल और बल को जोड़ता है।",
-    "पुस्तक का अंश तभी जुड़ता है जब वह उसी ग्रह और उसी राशि, भाव या नक्षत्र का नाम ले।",
+    "पुस्तक का अंश तभी जुड़ता है जब वह उसी ग्रह और उसी राशि, भाव या नक्षत्र का नाम ले। प्रत्येक मेल खाती पुस्तक एक बार दी जाती है।",
     "एक ही चंद्र राशि को एक ही व्यक्तित्व नहीं माना जाता। लग्न, नक्षत्र, पद, भाव और अन्य ग्रह अलग तथ्य हैं।",
     "जीवन काल फलदीपिका अध्याय 19 के अनुसार चंद्र नक्षत्र से आता है। वर्ष अध्याय 21 की चल रही महादशा और अन्तर्दशा है।",
     "दिन और वर्ष के मन्द गोचर जन्म चंद्र से गिने जाते हैं, फलदीपिका अध्याय 26 के भावों से।",
@@ -98,7 +105,9 @@ def build_reading(chart: KundliResponse, language: str = "en", as_of=None) -> Ch
             lagna.pada,
             None,
             language,
+            owned_houses=(),
         ),
+        _nakshatra_line("lagna_nakshatra", lagna.nakshatra, lagna_nak, lagna.pada, "lagna", language),
     ]
     for key in CLASSICAL_GRAHAS:
         row = by_id[key]
@@ -116,8 +125,11 @@ def build_reading(chart: KundliResponse, language: str = "en", as_of=None) -> Ch
                 row.pada,
                 row.retrograde,
                 language,
+                owned_houses=_owned_houses(key, lagna.sign_index),
             )
         )
+        if key == "moon":
+            lines.append(_nakshatra_line("moon_nakshatra", row.nakshatra, nak_index, row.pada, "moon", language))
 
     conjunction = _conjunction_line(chart, language)
     if conjunction is not None:
@@ -202,6 +214,7 @@ def build_reading(chart: KundliResponse, language: str = "en", as_of=None) -> Ch
                     ),
                     ReadingFactor(label="Rule", value=divisional.verification_status),
                 ],
+                sources=_navamsa_sources() if divisional.division == 9 else [],
             )
         )
 
@@ -270,6 +283,7 @@ def _body_line(
     pada: int,
     retrograde: bool | None,
     language: str,
+    owned_houses: tuple[int, ...] = (),
 ) -> ReadingLine:
     display_name = planet_name(key, name if key != "lagna" else "Ascendant", language)
     display_sign = sign_name(sign_index, sign, language)
@@ -313,6 +327,24 @@ def _body_line(
             f"House {house} is read for {house_label(house, 'en')}."
             f"{dignity_sentence}{motion}"
         )
+    matched = list(
+        match_placement(
+            PlacementQuery(
+                planet=key,
+                sign_index=sign_index,
+                house=house,
+                nakshatra_index=nakshatra_index,
+                dignity=dignity_label if dignity_label in {"exalted", "debilitated", "own sign"} else None,
+                owned_houses=owned_houses,
+            )
+        )
+    )
+    if key in {"lagna", "moon"}:
+        seen_books = {item.book for item in matched}
+        for item in match_sign(sign_index):
+            if item.book not in seen_books:
+                matched.append(item)
+                seen_books.add(item.book)
     sources = [
         ReadingSource(
             book=item.book,
@@ -321,15 +353,7 @@ def _body_line(
             match=item.match,
             text=item.text,
         )
-        for item in match_placement(
-            PlacementQuery(
-                planet=key,
-                sign_index=sign_index,
-                house=house,
-                nakshatra_index=nakshatra_index,
-                dignity=dignity_label if dignity_label in {"exalted", "debilitated", "own sign"} else None,
-            )
-        )
+        for item in matched
     ]
     if sources:
         if language == "hi":
@@ -359,8 +383,90 @@ def _body_line(
             "The role, sign label and house label are the traditional labels in the reading tables.",
             "Dignity uses exaltation, debilitation and own sign for the seven grahas only.",
             "A cited passage must name this graha and this sign, house or nakshatra.",
+            "Each book that names this placement contributes its best matching passage.",
         ],
         factors=factors,
+        sources=sources,
+    )
+
+
+def _navamsa_sources() -> list[ReadingSource]:
+    chosen: list[ReadingSource] = []
+    seen: set[str] = set()
+    for item in search_passages(["navamsa", "navamsha", "navamsa lagna"], limit=40):
+        if item.book in seen:
+            continue
+        seen.add(item.book)
+        chosen.append(
+            ReadingSource(
+                book=item.book,
+                page=item.page,
+                language=item.language,
+                match=item.match,
+                text=item.text,
+            )
+        )
+    return chosen
+
+
+def _owned_houses(planet: str, lagna_sign: int) -> tuple[int, ...]:
+    owned: list[int] = []
+    for house in range(1, 13):
+        sign_index = (lagna_sign + house - 1) % 12
+        if SIGN_LORDS[sign_index] == planet:
+            owned.append(house)
+    return tuple(owned)
+
+
+def _nakshatra_line(
+    key: str,
+    nakshatra: str,
+    nak_index: int | None,
+    pada: int,
+    body: str,
+    language: str,
+) -> ReadingLine:
+    display_nak = nakshatra_name(nakshatra, language)
+    if language == "hi":
+        title = "चंद्र नक्षत्र" if body == "moon" else "लग्न नक्षत्र"
+        text = (
+            f"{title} {display_nak} पद {pada} है। "
+            "यह जन्म नक्षत्र गणना की गई देशांतर से आता है। "
+            "पुस्तक अंश तभी जुड़ते हैं जब वे इसी नक्षत्र का नाम लेते हैं।"
+        )
+    else:
+        title = "Moon nakshatra" if body == "moon" else "Lagna nakshatra"
+        subject = "Moon" if body == "moon" else "ascendant"
+        text = (
+            f"The {subject} is in {nakshatra} pada {pada}. "
+            "This birth star comes from the calculated sidereal longitude. "
+            "Book passages are attached when they name this same nakshatra."
+        )
+    sources = []
+    if nak_index is not None:
+        sources = [
+            ReadingSource(
+                book=item.book,
+                page=item.page,
+                language=item.language,
+                match=item.match,
+                text=item.text,
+            )
+            for item in match_nakshatra(nak_index)
+        ]
+    return ReadingLine(
+        id=key,
+        title=title,
+        text=text,
+        method=[
+            "Nakshatra and pada come from the sidereal longitude.",
+            "A cited passage must name this same nakshatra.",
+            "Each book that names this nakshatra contributes its best matching passage.",
+        ],
+        factors=[
+            ReadingFactor(label="Nakshatra", value=f"{display_nak}, pada {pada}"),
+            ReadingFactor(label="Body", value="Moon" if body == "moon" else "Ascendant"),
+        ],
         sources=sources,
     )
 
@@ -382,7 +488,6 @@ def _conjunction_line(chart: KundliResponse, language: str) -> ReadingLine | Non
             for second in rows[index + 1 :]:
                 for item in match_placement(
                     PlacementQuery(planet=first.id, partner=second.id, sign_index=sign_index),
-                    limit=1,
                 ):
                     sources.append(
                         ReadingSource(

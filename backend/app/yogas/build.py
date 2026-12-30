@@ -566,7 +566,7 @@ def _excerpt(key: str) -> ReadingSource | None:
     needles = list(NEEDLES.get(key, ()))
     if not needles:
         return None
-    matches = search_passages(needles, limit=1)
+    matches = search_passages(needles, limit=3)
     if not matches:
         return None
     hit = matches[0]

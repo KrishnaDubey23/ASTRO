@@ -9,6 +9,8 @@ from pathlib import Path
 
 from app.core.config import knowledge_store_dir
 from app.knowledge.chunk import Passage
+from app.knowledge.normalize import find_dignities, find_houses, find_nakshatras, find_planets, find_signs
+from app.knowledge.placements import placement_keys
 
 
 @dataclass(frozen=True)
@@ -43,12 +45,17 @@ def clear_index_cache() -> None:
     _load_index.cache_clear()
 
 
+KEYS_VERSION = 3
+
+
 def save_index(passages: list[Passage], manifest: dict) -> None:
     directory = knowledge_dir()
     directory.mkdir(parents=True, exist_ok=True)
+    payload = dict(manifest)
+    payload["keys_version"] = KEYS_VERSION
     lines = [json.dumps(passage.to_json(), ensure_ascii=False) for passage in passages]
     index_path().write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
-    manifest_path().write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    manifest_path().write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     clear_index_cache()
 
 
@@ -58,16 +65,27 @@ def _load_index(passages_file: str, manifest_file: str) -> KnowledgeIndex:
     if not path.is_file():
         return KnowledgeIndex(passages=(), books=(), built_at=None, by_placement={})
     passages: list[Passage] = []
+    manifest = Path(manifest_file)
+    payload = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+    refresh = payload.get("keys_version") != KEYS_VERSION
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
-            passages.append(Passage.from_json(json.loads(line)))
+            passage = Passage.from_json(json.loads(line))
+            if refresh:
+                passage.planets = find_planets(passage.text)
+                passage.signs = find_signs(passage.text)
+                passage.houses = find_houses(passage.text)
+                passage.nakshatras = find_nakshatras(passage.text)
+                passage.dignities = find_dignities(passage.text)
+                passage.placements = placement_keys(passage.text)
+            passages.append(passage)
     books: list[str] = []
     built_at = None
-    manifest = Path(manifest_file)
-    if manifest.is_file():
-        payload = json.loads(manifest.read_text(encoding="utf-8"))
+    if payload:
         books = [item["title"] for item in payload.get("books", []) if item.get("passages")]
         built_at = payload.get("built_at")
+    if refresh and passages:
+        save_index(passages, payload or {"books": [], "built_at": built_at})
     by_placement: dict[str, list[Passage]] = {}
     for passage in passages:
         for key in passage.placements:

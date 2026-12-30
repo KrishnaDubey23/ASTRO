@@ -518,13 +518,13 @@ def _sources_for(keys: tuple[str, ...], by_line: dict[str, ReadingLine]) -> list
         line = by_line.get(key)
         if line is None:
             continue
-        for source in line.sources[:1]:
+        for source in line.sources:
             marker = (source.book, source.page)
             if marker in seen:
                 continue
             seen.add(marker)
             chosen.append(source)
-            if len(chosen) == 2:
+            if len(chosen) == 6:
                 return chosen
     return chosen
 
