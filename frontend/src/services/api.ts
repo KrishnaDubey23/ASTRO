@@ -1,8 +1,15 @@
 import axios from "axios";
 import type { ChatReply, GeneratePayload, Kundli, LocationMatch } from "../types/kundli";
 
+function apiBaseUrl(): string {
+  const configured = (import.meta.env.VITE_API_URL || "").trim();
+  if (!configured) return "/api";
+  const trimmed = configured.replace(/\/$/, "");
+  return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
+}
+
 const client = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "/api",
+  baseURL: apiBaseUrl(),
 });
 
 export async function searchLocations(query: string, country: string): Promise<LocationMatch[]> {
