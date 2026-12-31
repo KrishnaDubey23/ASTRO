@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { BirthSummary } from "../components/BirthSummary";
 import { BooksReading } from "../components/BooksReading";
 import { ChartChat } from "../components/ChartChat";
@@ -19,8 +19,16 @@ type ChartLoad = {
   error: string | null;
 };
 
+function seededChart(chartId: string | undefined, state: unknown): Kundli | null {
+  if (!chartId || !state || typeof state !== "object" || !("chart" in state)) return null;
+  const chart = (state as { chart?: Kundli }).chart;
+  return chart?.chart_id === chartId ? chart : null;
+}
+
 export function ChartPage() {
   const { chartId } = useParams();
+  const location = useLocation();
+  const seeded = seededChart(chartId, location.state);
   const [load, setLoad] = useState<ChartLoad | null>(null);
 
   useEffect(() => {
@@ -31,16 +39,22 @@ export function ChartPage() {
         if (!cancelled) setLoad({ id: chartId, chart: loaded, error: null });
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setLoad({ id: chartId, chart: null, error: errorMessage(caught) });
+        if (!cancelled) {
+          setLoad((current) =>
+            current?.id === chartId && current.chart
+              ? current
+              : { id: chartId, chart: seededChart(chartId, location.state), error: errorMessage(caught) },
+          );
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [chartId]);
+  }, [chartId, location.state]);
 
-  const ready = Boolean(chartId) && load?.id === chartId;
-  const chart = ready ? load?.chart ?? null : null;
-  const error = ready ? load?.error ?? null : null;
+  const loaded = Boolean(chartId) && load?.id === chartId ? load : null;
+  const chart = loaded?.chart ?? seeded;
+  const error = chart ? null : loaded?.error ?? null;
 
   return (
     <div className="mx-auto max-w-[1400px] px-5 py-8 sm:py-12">

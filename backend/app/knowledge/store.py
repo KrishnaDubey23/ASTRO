@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.core.config import knowledge_store_dir
 from app.knowledge.chunk import Passage
-from app.knowledge.normalize import find_dignities, find_houses, find_nakshatras, find_planets, find_signs
+from app.knowledge.normalize import find_dignities, find_houses, find_nakshatras, find_planets, find_signs, fold
 from app.knowledge.placements import placement_keys
 
 
@@ -19,6 +19,7 @@ class KnowledgeIndex:
     books: tuple[str, ...]
     built_at: str | None
     by_placement: dict[str, tuple[Passage, ...]]
+    folded_by_id: dict[str, str]
 
     @property
     def ready(self) -> bool:
@@ -46,6 +47,9 @@ def load_index() -> KnowledgeIndex:
 
 def clear_index_cache() -> None:
     _load_index.cache_clear()
+    from app.knowledge.retrieve import clear_search_cache
+
+    clear_search_cache()
 
 
 KEYS_VERSION = 3
@@ -66,7 +70,7 @@ def save_index(passages: list[Passage], manifest: dict) -> None:
 def _load_index(passages_file: str, manifest_file: str) -> KnowledgeIndex:
     path = Path(passages_file)
     if not path.is_file():
-        return KnowledgeIndex(passages=(), books=(), built_at=None, by_placement={})
+        return KnowledgeIndex(passages=(), books=(), built_at=None, by_placement={}, folded_by_id={})
     passages: list[Passage] = []
     manifest = Path(manifest_file)
     payload = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
@@ -98,4 +102,5 @@ def _load_index(passages_file: str, manifest_file: str) -> KnowledgeIndex:
         books=tuple(books),
         built_at=built_at,
         by_placement={key: tuple(value) for key, value in by_placement.items()},
+        folded_by_id={passage.id: fold(passage.text) for passage in passages},
     )

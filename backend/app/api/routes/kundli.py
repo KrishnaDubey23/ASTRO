@@ -45,8 +45,11 @@ def read_kundli(chart_id: str, language: str | None = Query(default=None)) -> Ku
     chart = KundliResponse.model_validate(stored)
     chosen = language if language in {"en", "hi"} else chart.calculation.language
     chart.calculation.language = chosen
-    chart.relations = build_relations(chart)
-    chart.houses = build_houses(chart)
-    chart.yogas = build_yogas(chart)
+    if chart.relations is None:
+        chart.relations = build_relations(chart)
+    if chart.houses is None:
+        chart.houses = build_houses(chart)
+    if chart.yogas is None:
+        chart.yogas = build_yogas(chart)
     chart.reading = build_reading(chart, language=chosen)
     return chart

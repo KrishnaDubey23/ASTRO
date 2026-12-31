@@ -71,6 +71,21 @@ def page_passage(book_id: str, page: int, limit: int = 320, needle: str | None =
     return text[:limit].rstrip() + " …"
 
 
+_SEARCH_CACHE: dict[tuple[int, tuple[str, ...], int], tuple[MatchedPassage, ...]] = {}
+
+
+def clear_search_cache() -> None:
+    _SEARCH_CACHE.clear()
+
+
+def folded_passage(passage: Passage) -> str:
+    index = load_index()
+    cached = index.folded_by_id.get(passage.id)
+    if cached is not None:
+        return cached
+    return fold(passage.text)
+
+
 def search_passages(needles: list[str], limit: int = 2) -> list[MatchedPassage]:
     """Find short excerpts that contain the asked terms."""
     index = load_index()
@@ -83,9 +98,13 @@ def search_passages(needles: list[str], limit: int = 2) -> list[MatchedPassage]:
             folded_needles.append(folded)
     if not folded_needles:
         return []
+    cache_key = (id(index), tuple(folded_needles), limit)
+    cached = _SEARCH_CACHE.get(cache_key)
+    if cached is not None:
+        return list(cached)
     scored: list[tuple[int, Passage, str]] = []
     for passage in index.passages:
-        folded = fold(passage.text)
+        folded = index.folded_by_id.get(passage.id) or fold(passage.text)
         hits = [needle for needle in folded_needles if needle in folded]
         if not hits:
             continue
@@ -108,19 +127,20 @@ def search_passages(needles: list[str], limit: int = 2) -> list[MatchedPassage]:
                 book=passage.book,
                 page=passage.page,
                 language=passage.language,
-                text=_clip(passage.text, label, 240),
+                text=_clip(passage.text, label, 240, index.folded_by_id.get(passage.id)),
                 match=label,
                 score=score,
             )
         )
         if len(chosen) >= limit:
             break
+    _SEARCH_CACHE[cache_key] = tuple(chosen)
     return chosen
 
 
-def _clip(text: str, needle: str, limit: int) -> str:
-    folded = fold(text)
-    position = folded.find(needle) if needle else 0
+def _clip(text: str, needle: str, limit: int, folded: str | None = None) -> str:
+    folded_text = folded if folded is not None else fold(text)
+    position = folded_text.find(needle) if needle else 0
     if position < 0:
         position = 0
     start = max(0, position - 30)
@@ -149,7 +169,7 @@ def match_placement(query: PlacementQuery, limit: int | None = None) -> list[Mat
             if passage.heading:
                 score += 4
             if query.sign_index is not None:
-                folded = fold(passage.text[:220])
+                folded = folded_passage(passage)[:220]
                 if any(pattern.search(folded) for pattern in _sign_patterns(query.planet, query.sign_index)):
                     score += 5
             if query.dignity and query.dignity in passage.dignities:
@@ -171,7 +191,7 @@ def match_sign(sign_index: int, limit: int | None = None) -> list[MatchedPassage
     for passage in index.passages:
         if sign_index not in passage.signs:
             continue
-        if not _sign_subject(passage.text, sign_index):
+        if not _sign_subject(folded_passage(passage), sign_index):
             continue
         score = 10
         if passage.signs == (sign_index,):
@@ -234,8 +254,7 @@ def match_nakshatra(nak_index: int, limit: int | None = None) -> list[MatchedPas
     return chosen
 
 
-def _sign_subject(text: str, sign_index: int) -> bool:
-    folded = fold(text)
+def _sign_subject(folded: str, sign_index: int) -> bool:
     for alias in SIGN_ALIASES[sign_index]:
         token = re.escape(alias)
         if re.search(r"[\u0900-\u097F]", alias):
@@ -270,7 +289,7 @@ def _one_per_book(
                 book=passage.book,
                 page=passage.page,
                 language=passage.language,
-                text=_excerpt(passage.text, query),
+                text=_excerpt(passage.text, query, folded=folded_passage(passage)),
                 match=label,
                 score=score,
             )
@@ -282,8 +301,8 @@ def _one_per_book(
     return chosen
 
 
-def _excerpt(text: str, query: PlacementQuery, radius: int = 280) -> str:
-    folded = fold(text)
+def _excerpt(text: str, query: PlacementQuery, radius: int = 280, folded: str | None = None) -> str:
+    folded = folded if folded is not None else fold(text)
     position = -1
     if query.sign_index is not None:
         for pattern in _sign_patterns(query.planet, query.sign_index):

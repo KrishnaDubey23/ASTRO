@@ -82,7 +82,7 @@ export function BirthPage() {
         time_precision: timePrecision,
         language,
       });
-      navigate(`/kundli/${chart.chart_id}`);
+      navigate(`/kundli/${chart.chart_id}`, { state: { chart } });
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -241,7 +241,7 @@ export function BirthPage() {
           disabled={submitting || !selected?.selectable}
           className="w-full bg-ink px-4 py-3 text-sm text-paper disabled:opacity-40"
         >
-          {submitting ? "Calculating…" : "Calculate chart"}
+          {submitting ? "Calculating the chart…" : "Calculate chart"}
         </button>
       </form>
     </div>
