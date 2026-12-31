@@ -38,6 +38,9 @@ def manifest_path() -> Path:
 
 
 def load_index() -> KnowledgeIndex:
+    from app.knowledge.bundle import ensure_knowledge_files
+
+    ensure_knowledge_files()
     return _load_index(str(index_path()), str(manifest_path()))
 
 

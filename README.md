@@ -29,7 +29,7 @@ cd backend
 ..\.venv\Scripts\python -m app.knowledge.ingest
 ```
 
-The index is written to `backend/data/knowledge`. Scans and unreadable text layers are read with OCR, so a full ingest takes longer than the chart calculation.
+The index is written to `backend/data/knowledge`. Scans and unreadable text layers are read with OCR, so a full ingest takes longer than the chart calculation. The PDFs and that local index stay off GitHub. The live calculation service downloads the published index bundle `knowledge-index-v1` when `backend/data/knowledge` is empty.
 
 ## Run
 

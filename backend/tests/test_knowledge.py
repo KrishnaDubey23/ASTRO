@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import json
 
+import tarfile
+
+from app.knowledge.bundle import DEFAULT_BUNDLE_URL, ensure_knowledge_files
 from app.knowledge.catalog import BOOKS
 from app.knowledge.chunk import passages_from_page
 from app.knowledge.normalize import find_nakshatras, find_signs, text_is_readable
-from app.knowledge.retrieve import PlacementQuery, match_nakshatra, match_placement
+from app.knowledge.retrieve import PlacementQuery, knowledge_status, match_nakshatra, match_placement
 from app.knowledge.store import clear_index_cache, save_index
 from app.models.schemas import CalculationInput
 from app.services.kundli_service import compute_chart
@@ -190,4 +193,48 @@ def test_saved_index_round_trip(tmp_path, monkeypatch) -> None:
     payload = json.loads(stored)
     assert payload["planets"] == ["sun"]
     assert payload["houses"] == [10]
+    clear_index_cache()
+
+
+def test_custom_knowledge_dir_does_not_download_a_bundle(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("KNOWLEDGE_DIR", str(tmp_path / "knowledge"))
+    called: list[str] = []
+    monkeypatch.setattr("app.knowledge.bundle._download_bundle", lambda url, destination: called.append(url))
+    clear_index_cache()
+    status = knowledge_status()
+    assert status["ready"] is False
+    assert called == []
+    clear_index_cache()
+
+
+def test_missing_index_installs_the_published_bundle(tmp_path, monkeypatch) -> None:
+    knowledge = tmp_path / "knowledge"
+    source = tmp_path / "source"
+    source.mkdir()
+    monkeypatch.setenv("KNOWLEDGE_DIR", str(source))
+    passages = passages_from_page(
+        "sample",
+        "Sample",
+        4,
+        "The Moon in Cancer gives a careful mind and a strong attachment to home.",
+    )
+    save_index(passages, {"built_at": "bundle", "books": [{"title": "Sample", "passages": len(passages)}]})
+    archive = tmp_path / "knowledge-index.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(source / "manifest.json", arcname="manifest.json")
+        tar.add(source / "passages.jsonl", arcname="passages.jsonl")
+
+    monkeypatch.setenv("KNOWLEDGE_DIR", str(knowledge))
+    monkeypatch.setenv("KNOWLEDGE_BUNDLE_URL", DEFAULT_BUNDLE_URL)
+
+    def fake_download(url: str, destination) -> None:
+        destination.write_bytes(archive.read_bytes())
+
+    monkeypatch.setattr("app.knowledge.bundle._download_bundle", fake_download)
+    clear_index_cache()
+    ensure_knowledge_files()
+    status = knowledge_status()
+    assert status["ready"] is True
+    assert status["passage_count"] == len(passages)
+    assert (knowledge / "passages.jsonl").is_file()
     clear_index_cache()

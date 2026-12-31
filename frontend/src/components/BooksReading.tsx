@@ -43,9 +43,13 @@ export function BooksReading({ reading }: { reading: ChartReading }) {
                   {hindi ? "पुस्तक पाठ" : "Books reading"}
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted">
-                  {hindi
-                    ? `${books.length} पुस्तकों में से ${withPassages} ने इस कुंडली की स्थापनाओं से मेल खाया। प्रत्येक पुस्तक के अंश उसी ग्रह, राशि, भाव या नक्षत्र से जुड़े हैं।`
-                    : `${withPassages} of ${books.length} books matched the placements in this chart. Each excerpt names the same graha, sign, house or nakshatra that was calculated.`}
+                  {!reading.knowledge_ready
+                    ? hindi
+                      ? "पुस्तक सूची इस गणना सेवा पर अभी उपलब्ध नहीं है। सूची लोड होने के बाद प्रत्येक पुस्तक के अंश यहाँ दिखेंगे।"
+                      : "The book index is not loaded on this calculation service. Matching excerpts will appear here after the index is available."
+                    : hindi
+                      ? `${books.length} पुस्तकों में से ${withPassages} ने इस कुंडली की स्थापनाओं से मेल खाया। प्रत्येक पुस्तक के अंश उसी ग्रह, राशि, भाव या नक्षत्र से जुड़े हैं।`
+                      : `${withPassages} of ${books.length} books matched the placements in this chart. Each excerpt names the same graha, sign, house or nakshatra that was calculated.`}
                 </p>
               </div>
               <button
