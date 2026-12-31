@@ -257,6 +257,21 @@ export interface Prediction {
   sources: ReadingSource[];
 }
 
+export interface BookPlacementPassage {
+  placement_id: string;
+  placement: string;
+  page: number;
+  language: string;
+  match: string;
+  text: string;
+}
+
+export interface BookReading {
+  book: string;
+  title: string;
+  passages: BookPlacementPassage[];
+}
+
 export interface ChartReading {
   language: "en" | "hi";
   summary: string;
@@ -266,6 +281,7 @@ export interface ChartReading {
   withheld_divisions: number[];
   source_count: number;
   books_used: string[];
+  book_readings: BookReading[];
   knowledge_ready: boolean;
 }
 

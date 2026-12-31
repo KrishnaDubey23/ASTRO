@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { BirthSummary } from "../components/BirthSummary";
+import { BooksReading } from "../components/BooksReading";
 import { ChartChat } from "../components/ChartChat";
 import { ChartExplorer } from "../components/ChartExplorer";
 import { PlanetaryTable } from "../components/PlanetaryTable";
@@ -103,6 +104,7 @@ export function ChartPage() {
           <ChartChat chartId={chart.chart_id} language={chart.reading?.language ?? "en"} />
         </div>
       )}
+      {chart?.reading && <BooksReading reading={chart.reading} />}
     </div>
   );
 }

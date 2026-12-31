@@ -162,6 +162,10 @@ def test_reading_attaches_a_matching_passage_and_can_switch_to_hindi(tmp_path, m
     assert moon.sign in moon_line.text
     assert moon_line.sources
     assert moon_line.sources[0].book == "Sample"
+    sample = next(item for item in english.reading.book_readings if item.book == "Sample")
+    assert sample.passages
+    assert any(passage.placement_id == "moon" for passage in sample.passages)
+    assert len(english.reading.book_readings) >= 23
     hindi = compute_chart(_birth(), language="hi")
     assert hindi.reading is not None
     assert hindi.reading.language == "hi"

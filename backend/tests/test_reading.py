@@ -43,6 +43,15 @@ def test_dignity_uses_the_standard_exaltation_and_own_signs() -> None:
     assert dignity("rahu", 1) is None
 
 
+def test_reading_lists_every_catalog_book() -> None:
+    from app.knowledge.catalog import BOOKS
+
+    chart = compute_chart(_birth())
+    assert chart.reading is not None
+    assert [item.book for item in chart.reading.book_readings] == [book.short_title for book in BOOKS]
+    assert len(chart.reading.book_readings) == 23
+
+
 def test_reading_uses_lagna_moon_and_house_and_withholds_unverified_charts() -> None:
     chart = compute_chart(_birth())
     assert chart.reading is not None

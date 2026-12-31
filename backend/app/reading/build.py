@@ -10,6 +10,7 @@ positions and are not given a Parashari role.
 from __future__ import annotations
 
 from app.engine.nakshatra import NAKSHATRAS
+from app.knowledge.catalog import BOOKS
 from app.knowledge.retrieve import (
     PlacementQuery,
     knowledge_status,
@@ -18,7 +19,15 @@ from app.knowledge.retrieve import (
     match_sign,
     search_passages,
 )
-from app.models.schemas import ChartReading, KundliResponse, ReadingFactor, ReadingLine, ReadingSource
+from app.models.schemas import (
+    BookPlacementPassage,
+    BookReading,
+    ChartReading,
+    KundliResponse,
+    ReadingFactor,
+    ReadingLine,
+    ReadingSource,
+)
 from app.reading.predict import build_predictions
 from app.reading.i18n import (
     dignity_text,
@@ -267,8 +276,38 @@ def build_reading(chart: KundliResponse, language: str = "en", as_of=None) -> Ch
         withheld_divisions=withheld,
         source_count=source_count,
         books_used=books_used,
+        book_readings=_book_readings(lines),
         knowledge_ready=bool(status["ready"]),
     )
+
+
+def _book_readings(lines: list[ReadingLine]) -> list[BookReading]:
+    grouped: dict[str, list[BookPlacementPassage]] = {book.short_title: [] for book in BOOKS}
+    titles = {book.short_title: book.title for book in BOOKS}
+    seen: set[tuple[str, str, int, str]] = set()
+    for line in lines:
+        for source in line.sources:
+            marker = (source.book, line.id, source.page, source.text)
+            if marker in seen:
+                continue
+            seen.add(marker)
+            grouped.setdefault(source.book, []).append(
+                BookPlacementPassage(
+                    placement_id=line.id,
+                    placement=line.title,
+                    page=source.page,
+                    language=source.language,
+                    match=source.match,
+                    text=source.text,
+                )
+            )
+            titles.setdefault(source.book, source.book)
+    ordered = [book.short_title for book in BOOKS]
+    extras = [name for name in grouped if name not in ordered]
+    return [
+        BookReading(book=name, title=titles.get(name, name), passages=grouped.get(name, []))
+        for name in [*ordered, *extras]
+    ]
 
 
 def _body_line(

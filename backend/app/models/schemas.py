@@ -191,6 +191,21 @@ class ReadingSource(BaseModel):
     text: str
 
 
+class BookPlacementPassage(BaseModel):
+    placement_id: str
+    placement: str
+    page: int
+    language: str
+    match: str
+    text: str
+
+
+class BookReading(BaseModel):
+    book: str
+    title: str
+    passages: list[BookPlacementPassage] = []
+
+
 class ReadingLine(BaseModel):
     id: str
     title: str
@@ -217,6 +232,7 @@ class ChartReading(BaseModel):
     withheld_divisions: list[int]
     source_count: int = 0
     books_used: list[str] = []
+    book_readings: list[BookReading] = []
     knowledge_ready: bool = False
 
 
