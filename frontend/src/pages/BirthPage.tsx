@@ -65,23 +65,13 @@ export function BirthPage() {
       setError("Select a place with a timezone before calculating.");
       return;
     }
-    const parsedDate = parseBirthDate(dateOfBirth);
-    const parsedTime = parseBirthTime(timeOfBirth);
-    if (!parsedDate) {
-      setError("Write the date of birth as YYYY-MM-DD or DD/MM/YYYY.");
-      return;
-    }
-    if (!parsedTime) {
-      setError("Write the birth time as HH:MM or HH:MM:SS.");
-      return;
-    }
     setSubmitting(true);
     setError(null);
     try {
       const chart = await generateKundli({
         name: name.trim(),
-        date_of_birth: parsedDate,
-        time_of_birth: parsedTime,
+        date_of_birth: dateOfBirth,
+        time_of_birth: timeOfBirth.length === 5 ? `${timeOfBirth}:00` : timeOfBirth,
         birth_location: selected.label,
         latitude: selected.latitude,
         longitude: selected.longitude,
@@ -117,24 +107,13 @@ export function BirthPage() {
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Date of birth">
-            <input
-              required
-              type="text"
-              inputMode="numeric"
-              autoComplete="bday"
-              placeholder="YYYY-MM-DD or DD/MM/YYYY"
-              value={dateOfBirth}
-              onChange={(event) => setDateOfBirth(event.target.value)}
-              className={controlClass}
-            />
+            <input required type="date" value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} className={controlClass} />
           </Field>
           <Field label="Exact time of birth">
             <input
               required
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="HH:MM or HH:MM:SS"
+              type="time"
+              step={1}
               value={timeOfBirth}
               onChange={(event) => setTimeOfBirth(event.target.value)}
               className={controlClass}
@@ -279,33 +258,3 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const controlClass = "w-full border border-line bg-paper px-3 py-2 outline-none focus:border-gold";
-
-function parseBirthDate(value: string): string | null {
-  const cleaned = value.trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleaned);
-  const dayFirst = /^(\d{1,2})[/.\\-](\d{1,2})[/.\\-](\d{4})$/.exec(cleaned);
-  const year = iso ? Number(iso[1]) : dayFirst ? Number(dayFirst[3]) : NaN;
-  const month = iso ? Number(iso[2]) : dayFirst ? Number(dayFirst[2]) : NaN;
-  const day = iso ? Number(iso[3]) : dayFirst ? Number(dayFirst[1]) : NaN;
-  if (!validDate(year, month, day)) return null;
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-}
-
-function parseBirthTime(value: string): string | null {
-  const cleaned = value.trim();
-  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(cleaned);
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  const second = match[3] ? Number(match[3]) : 0;
-  if (hour > 23 || minute > 59 || second > 59) return null;
-  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}`;
-}
-
-function validDate(year: number, month: number, day: number): boolean {
-  if (!Number.isInteger(year) || year < 1 || year > 2399) return false;
-  if (!Number.isInteger(month) || month < 1 || month > 12) return false;
-  if (!Number.isInteger(day) || day < 1 || day > 31) return false;
-  const stamp = new Date(Date.UTC(year, month - 1, day));
-  return stamp.getUTCFullYear() === year && stamp.getUTCMonth() === month - 1 && stamp.getUTCDate() === day;
-}
